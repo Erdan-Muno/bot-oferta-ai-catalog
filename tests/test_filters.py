@@ -88,6 +88,23 @@ def test_exclude_matches_file_name_case_insensitive(workdir, world):
     assert all(m["hfRepo"] != "unsloth/Qwen3-8B-GGUF" for m in run.catalog["models"])
 
 
+@pytest.mark.parametrize(
+    ("repo", "file"),
+    [
+        ("unsloth/gemma-3-4b-pt-GGUF", "gemma-3-4b-pt-Q4_K_M.gguf"),
+        ("someone/gemma-3-4b-pt", "gemma-3-4b-Q4_K_M.gguf"),
+        ("lmstudio-community/Qwen3-4B-Thinking-2507-GGUF", "Qwen3-4B-Thinking-2507-Q4_K_M.gguf"),
+        ("bartowski/p-e-w_Qwen3-8B-heretic-GGUF", "Qwen3-8B-heretic-Q4_K_M.gguf"),
+    ],
+)
+def test_base_thinking_and_uncensored_variants_are_excluded(workdir, world, repo, file):
+    world.add(repo, files=[file], downloads=5_000_000)
+    run = run_cli(workdir, world, "--skip-head")
+    assert run.code == 0
+    assert all(m["hfRepo"] != repo for m in run.catalog["models"])
+    assert f"details:{repo}" not in world.calls
+
+
 def test_coder_models_are_excluded_by_published_filters(workdir, world):
     world.add("Qwen/Qwen2.5-Coder-7B-Instruct-GGUF", downloads=600_000)
     world.add("Qwen/Qwen2.5-7B-Instruct-GGUF", downloads=400_000)

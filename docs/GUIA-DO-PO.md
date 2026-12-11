@@ -30,7 +30,7 @@ Abra o arquivo no site do GitHub e clique no lápis (**Edit this file**). Ao sal
 | `constraints.quantizations` | Formatos de compressão aceitos | `["Q4_K_M"]` |
 | `constraints.maxModelsPerFamily` | Máximo de modelos da mesma família | `3` |
 | `include` | Modelos que entram mesmo fora da busca (ainda passam pela licença) | `{ "hfRepo": "Qwen/Qwen3-4B-GGUF", "hfFile": "Qwen3-4B-Q4_K_M.gguf" }` |
-| `exclude` | Nomes que nunca entram (aceita `*`) | `"*uncensored*"`, `"*coder*"` |
+| `exclude` | Nomes que nunca entram (aceita `*`) | `"*uncensored*"`, `"*coder*"`, `"*thinking*"` |
 | `defaults` | O modelo padrão de cada perfil | `"LOW": "qwen3-1.7b-instruct-q4km"` |
 | `promptProfileByFamily` | Formato de conversa de cada família (técnico; mude só com a equipe) | `"qwen3": "chatml-no-think"` |
 

@@ -16,7 +16,7 @@
   "include": [
     { "hfRepo": "Qwen/Qwen3-4B-GGUF", "hfFile": "Qwen3-4B-Q4_K_M.gguf", "promptProfile": "chatml-no-think" }
   ],
-  "exclude": ["*-abliterated*", "*uncensored*", "*-base-*", "*coder*"],
+  "exclude": ["*-abliterated*", "*uncensored*", "*-base-*", "*coder*", "*-pt-*", "*-pt", "*thinking*", "*heretic*"],
   "defaults": {
     "LOW": "qwen3-1.7b-instruct-q4km",
     "MID": "qwen3-4b-instruct-q4km",
