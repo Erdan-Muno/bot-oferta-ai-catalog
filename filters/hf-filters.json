@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "search": {
+    "library": "gguf",
+    "pipelineTag": "text-generation",
+    "authorsAllowlist": ["Qwen", "bartowski", "unsloth", "lmstudio-community", "google", "meta-llama"],
+    "minDownloads30d": 5000,
+    "maxLastModifiedDays": 540
+  },
+  "constraints": {
+    "paramsBRange": [0.5, 8.5],
+    "quantizations": ["Q4_K_M"],
+    "maxModelsPerFamily": 3,
+    "preferOfficialPublisher": true
+  },
+  "include": [
+    { "hfRepo": "Qwen/Qwen3-4B-GGUF", "hfFile": "Qwen3-4B-Q4_K_M.gguf", "promptProfile": "chatml-no-think" }
+  ],
+  "exclude": ["*-abliterated*", "*uncensored*", "*-base-*"],
+  "defaults": {
+    "LOW": "qwen3-1.7b-instruct-q4km",
+    "MID": "qwen3-4b-instruct-q4km",
+    "HIGH": "qwen3-4b-instruct-q4km"
+  },
+  "promptProfileByFamily": {
+    "qwen3": "chatml-no-think",
+    "qwen2.5": "chatml",
+    "llama3.2": "llama3",
+    "gemma3": "gemma"
+  }
+}

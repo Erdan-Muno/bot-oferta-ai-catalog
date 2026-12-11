@@ -1,0 +1,5 @@
+# Só a configuração do pytest; o repositório não é um pacote Python.
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["scripts"]
+addopts = "-ra"
