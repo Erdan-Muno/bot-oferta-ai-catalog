@@ -45,7 +45,7 @@ def example():
 
 @pytest.fixture
 def filters():
-    """O hf-filters.json publicado, que é o de §6.4 sem alterações."""
+    """O hf-filters.json publicado: o de §6.4 com os ajustes do PO (D146)."""
     return _load(ROOT / "filters" / "hf-filters.json")
 
 
