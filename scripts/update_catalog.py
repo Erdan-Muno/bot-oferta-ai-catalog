@@ -124,14 +124,17 @@ def resolve_family(repo_id: str, families: list[str]) -> str | None:
 
 
 def params_from(size_label: str | None, repo_id: str) -> float | None:
-    """`paramsB` de `general.size_label` (`"1.7B"`; `"270M"` → 0.27), senão do nome do repositório."""
+    """`paramsB` do nome do repositório (`Qwen2.5-0.5B` → 0.5), senão de `general.size_label`
+    (`"1.7B"`; `"270M"` → 0.27). O nome vem primeiro porque o rótulo do GGUF conta os embeddings (D148)."""
+    match = PARAMS_IN_NAME.search(repo_id.split("/", 1)[-1])
+    if match:
+        return float(match.group(1))
     if size_label:
         match = PARAMS_IN_LABEL.match(size_label.strip())
         if match:
             value = float(match.group(1))
             return value / 1000 if match.group(2) in "mM" else value
-    match = PARAMS_IN_NAME.search(repo_id.split("/", 1)[-1])
-    return float(match.group(1)) if match else None
+    return None
 
 
 def fmt_params(params_b: float) -> str:
@@ -170,27 +173,42 @@ def is_excluded(patterns: list[str], *names: str) -> bool:
 def load_filters(path: Path, log: Log) -> dict[str, Any]:
     """Lê e valida o `hf-filters.json`; campos de licença viram aviso (D23)."""
     filters = json.loads(path.read_text(encoding="utf-8"))
+    strip_license_fields(filters, log)
     schema = json.loads(FILTERS_SCHEMA.read_text(encoding="utf-8"))
     errors = sorted(Draft202012Validator(schema).iter_errors(filters), key=lambda e: list(e.absolute_path))
     if errors:
         details = "; ".join(f"{'/'.join(map(str, e.absolute_path)) or '(raiz)'}: {e.message}" for e in errors)
         raise CatalogError(f"hf-filters.json inválido: {details}")
     known = set(schema["properties"])
+    for key in filters:
+        if key not in known and LICENSE_HINT not in key.lower():
+            log.warn("filtros", f"Campo `{key}` desconhecido, ignorado.")
+    return filters
 
-    def license_warning(key: str) -> None:
+
+def strip_license_fields(filters: dict[str, Any], log: Log) -> None:
+    """Tira os campos com `licen` no nome (na raiz, nas seções e no `include`), com aviso (D23; §6.4).
+
+    Roda antes do schema: as seções têm `additionalProperties: false`, e um `search.licenseAllowlist`
+    reprovaria o arquivo em vez de só ser ignorado."""
+
+    def warn(key: str) -> None:
         log.warn("filtros", f"Campo `{key}` ignorado: licenças são definidas só em scripts/licenses.py (D23).")
 
-    for key in filters:
-        if key not in known:
-            if LICENSE_HINT in key.lower():
-                license_warning(key)
-            else:
-                log.warn("filtros", f"Campo `{key}` desconhecido, ignorado.")
-    for entry in filters["include"]:
-        for key in entry:
-            if LICENSE_HINT in key.lower():
-                license_warning(f"include.{key}")
-    return filters
+    for key in [k for k in filters if LICENSE_HINT in k.lower()]:
+        warn(key)
+        del filters[key]
+    for section in ("search", "constraints", "defaults"):
+        values = filters.get(section)
+        if isinstance(values, dict):
+            for key in [k for k in values if LICENSE_HINT in k.lower()]:
+                warn(f"{section}.{key}")
+                del values[key]
+    for entry in filters.get("include") or []:
+        if isinstance(entry, dict):
+            for key in [k for k in entry if LICENSE_HINT in k.lower()]:
+                warn(f"include.{key}")
+                del entry[key]
 
 
 # --- Passos 2 a 6 ----------------------------------------------------------------------------
@@ -437,13 +455,15 @@ class Builder:
 
 # --- Passos 9 a 11 ---------------------------------------------------------------------------
 
-def check_downloads(catalog: dict[str, Any], source: Any, log: Log) -> list[str]:
+def check_downloads(catalog: dict[str, Any], source: Any, log: Log, deadline: float = float("inf")) -> list[str]:
     """HEAD de cada `downloadUrl`: 200 ou 302 e o tamanho igual a `sizeBytes`.
 
     Falha num modelo ativo é erro; num depreciado, só aviso (ele sai do catálogo sozinho em 90 dias).
     """
     problems = []
     for model in catalog["models"]:
+        if time.monotonic() > deadline:
+            raise CatalogError(f"tempo máximo de {MAX_RUNTIME_S // 60} min excedido")
         try:
             status, size = source.head(model["downloadUrl"])
             if status not in (200, 302):
@@ -466,12 +486,13 @@ def models_validator() -> tuple[dict[str, Any], Draft202012Validator]:
     return schema, Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
 
 
-def validate_catalog(catalog: dict[str, Any], source: Any, skip_head: bool, log: Log) -> None:
+def validate_catalog(catalog: dict[str, Any], source: Any, skip_head: bool, log: Log,
+                     deadline: float = float("inf")) -> None:
     """Passo 9. Qualquer problema vira `CatalogError`."""
     _, validator = models_validator()
     problems = catalog_merge.validate(catalog, validator)
     if not problems and not skip_head:
-        problems += check_downloads(catalog, source, log)
+        problems += check_downloads(catalog, source, log, deadline)
     if problems:
         raise CatalogError("catálogo inválido: " + "; ".join(problems))
     log.info("validação", f"{len(catalog['models'])} modelos válidos")
@@ -507,8 +528,8 @@ def run(args: argparse.Namespace, *, source: Any, read_params: Callable[[str], g
         validate_catalog(old, source, args.skip_head, log)
         return EXIT_CHANGED
 
-    builder = Builder(filters, source, read_params, today, log,
-                      deadline=time.monotonic() + MAX_RUNTIME_S)
+    deadline = time.monotonic() + MAX_RUNTIME_S
+    builder = Builder(filters, source, read_params, today, log, deadline=deadline)
     new_models = builder.build()
     merged = catalog_merge.merge(old["models"] if old else [], new_models, today, builder.discards.by_id)
     catalog_merge.apply_defaults(merged.models, filters["defaults"], builder.discards.by_id)
@@ -523,15 +544,16 @@ def run(args: argparse.Namespace, *, source: Any, read_params: Callable[[str], g
     if changed:
         catalog["catalogVersion"] = catalog_merge.next_catalog_version(old["catalogVersion"] if old else None, today)
         catalog["generatedAt"] = generated_at(args.today, now)
-    validate_catalog(catalog, source, args.skip_head, log)
+    validate_catalog(catalog, source, args.skip_head, log, deadline)
 
     schema, _ = models_validator()
     diff = catalog_merge.render_diff(today, merged, catalog["models"], builder.discards.license_excluded,
                                      log.warnings)
+    # O diff vai antes: se a escrita dele falhar, o catálogo ainda não mudou.
+    args.diff_out.write_text(diff, encoding="utf-8", newline="\n")
     if changed:
         args.catalog.parent.mkdir(parents=True, exist_ok=True)
         args.catalog.write_text(catalog_merge.serialize(catalog, schema), encoding="utf-8", newline="\n")
-    args.diff_out.write_text(diff, encoding="utf-8", newline="\n")
     log.info("saída", f"{'catálogo atualizado' if changed else 'sem mudança'}: {len(catalog['models'])} modelos")
     return EXIT_CHANGED if changed else EXIT_UNCHANGED
 
@@ -539,8 +561,11 @@ def run(args: argparse.Namespace, *, source: Any, read_params: Callable[[str], g
 def main(argv: list[str] | None = None, *, source: Any = None,
          read_params: Callable[[str], gguf_header.GgufParams] | None = None,
          now: Callable[[], datetime] = lambda: datetime.now(timezone.utc), out: Any = None) -> int:
-    args = parse_args(argv)
     log = Log(out)
+    try:
+        args = parse_args(argv)
+    except SystemExit as error:  # argumento inválido também é código 1 (passo 11); --help continua 0
+        return EXIT_CHANGED if error.code == 0 else EXIT_ERROR
     try:
         if source is None:
             source = HfSource(token=os.environ.get("HF_TOKEN") or None)

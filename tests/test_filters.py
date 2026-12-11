@@ -28,6 +28,23 @@ def test_license_key_inside_include_warns(workdir, world):
     assert "Campo `include.license` ignorado" in run.log
 
 
+@pytest.mark.parametrize("section", ["search", "constraints", "defaults"])
+def test_license_key_inside_a_section_warns_and_is_ignored(workdir, world, section):
+    edit_filters(workdir, lambda f: f[section].__setitem__("licenseAllowlist", ["cc-by-nc-4.0"]))
+    run = run_cli(workdir, world, "--skip-head")
+    assert run.code == 0
+    assert f"Campo `{section}.licenseAllowlist` ignorado: licenças são definidas só" in run.log
+
+
+def test_invalid_argument_exits_1(workdir, world):
+    import io
+
+    import update_catalog
+
+    assert update_catalog.main(["--filters", "x", "--catalog", "y", "--diff-out", "z", "--today", "2026-13-01"],
+                               source=world, out=io.StringIO()) == 1
+
+
 def test_unknown_root_key_warns(workdir, world):
     edit_filters(workdir, lambda f: f.__setitem__("comentario", "x"))
     run = run_cli(workdir, world, "--skip-head")
@@ -193,8 +210,9 @@ def test_resolve_family_prefers_longest_key():
 
 @pytest.mark.parametrize(
     ("label", "repo", "expected"),
-    [("1.7B", "x/y", 1.7), ("270M", "x/y", 0.27), (None, "x/Llama-3.2-3B-Instruct", 3.0),
-     ("8x7B", "x/Qwen3-30B-A3B", 30.0), (None, "x/Model", None)],
+    [("1.7B", "x/y", 1.7), ("270M", "x/gemma-3-270m-it", 0.27), (None, "x/Llama-3.2-3B-Instruct", 3.0),
+     ("8x7B", "x/Qwen3-30B-A3B", 30.0), (None, "x/Model", None),
+     ("630M", "Qwen/Qwen2.5-0.5B-Instruct-GGUF", 0.5), ("1.8B", "Qwen/Qwen2.5-1.5B-Instruct-GGUF", 1.5)],
 )
 def test_params_from(label, repo, expected):
     assert params_from(label, repo) == expected

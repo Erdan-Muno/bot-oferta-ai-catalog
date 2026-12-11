@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "catalogVersion": "2026.12.11-1",
-  "generatedAt": "2026-12-11T20:44:40Z",
+  "generatedAt": "2026-12-11T20:59:26Z",
   "models": [
     {
       "id": "gemma3-1b-instruct-q4km",
@@ -70,10 +70,10 @@
       "notes": null
     },
     {
-      "id": "qwen2.5-0.63b-instruct-q4km",
-      "displayName": "Qwen2.5 0.63B",
+      "id": "qwen2.5-0.5b-instruct-q4km",
+      "displayName": "Qwen2.5 0.5B",
       "family": "qwen2.5",
-      "paramsB": 0.63,
+      "paramsB": 0.5,
       "quant": "Q4_K_M",
       "hfRepo": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
       "hfFile": "qwen2.5-0.5b-instruct-q4_k_m.gguf",
@@ -92,10 +92,10 @@
       "notes": null
     },
     {
-      "id": "qwen2.5-1.8b-instruct-q4km",
-      "displayName": "Qwen2.5 1.8B",
+      "id": "qwen2.5-1.5b-instruct-q4km",
+      "displayName": "Qwen2.5 1.5B",
       "family": "qwen2.5",
-      "paramsB": 1.8,
+      "paramsB": 1.5,
       "quant": "Q4_K_M",
       "hfRepo": "Qwen/Qwen2.5-1.5B-Instruct-GGUF",
       "hfFile": "qwen2.5-1.5b-instruct-q4_k_m.gguf",
