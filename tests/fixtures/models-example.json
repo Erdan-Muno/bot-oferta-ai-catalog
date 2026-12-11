@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": "2026.11.24-1",
+  "generatedAt": "2026-11-24T12:00:00Z",
+  "models": [
+    {
+      "id": "qwen3-1.7b-instruct-q4km",
+      "displayName": "Qwen3 1.7B",
+      "family": "qwen3",
+      "paramsB": 1.7,
+      "quant": "Q4_K_M",
+      "hfRepo": "Qwen/Qwen3-1.7B-GGUF",
+      "hfFile": "Qwen3-1.7B-Q4_K_M.gguf",
+      "revision": "0123456789abcdef0123456789abcdef01234567",
+      "downloadUrl": "https://huggingface.co/Qwen/Qwen3-1.7B-GGUF/resolve/0123456789abcdef0123456789abcdef01234567/Qwen3-1.7B-Q4_K_M.gguf",
+      "sizeBytes": 1107409472,
+      "sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "license": "apache-2.0",
+      "licenseAttribution": null,
+      "contextMax": 32768,
+      "kvBytesPerToken": 114688,
+      "defaultForTiers": ["LOW"],
+      "promptProfile": "chatml-no-think",
+      "status": "active",
+      "addedAt": "2026-11-24",
+      "notes": "Desativar modo thinking."
+    }
+  ]
+}

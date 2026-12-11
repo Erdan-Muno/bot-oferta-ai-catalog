@@ -1,0 +1,18 @@
+# Check obrigatório na proteção da main (o nome do job é o nome do check). Roda em todo PR, sem filtro
+# de caminhos: com filtro, um PR só de documentação ficaria esperando um check que nunca roda.
+# A R1-S2-01 cria o arquivo com os testes; a R1-S2-03 acrescenta a validação do catálogo
+# (update_catalog.py --validate-only), que depende do script da R1-S2-02.
+name: validate-catalog
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  validate-catalog:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.14" }
+      - run: pip install -r scripts/requirements.txt
+      - run: pytest -q

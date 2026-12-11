@@ -1,2 +1,60 @@
 # bot-oferta-ai-catalog
-Catálogo de modelos GGUF do Bot Oferta AI
+
+Catálogo público dos modelos de linguagem (GGUF) que o app **Bot Oferta AI** pode baixar e rodar no aparelho.
+
+O app lê `catalog/models.json`, publicado no GitHub Pages:
+
+```
+https://erdan-muno.github.io/bot-oferta-ai-catalog/models.json
+```
+
+Se o Pages falhar, o app usa uma cópia no jsDelivr; se as duas falharem, usa o último catálogo válido ou o que vem embarcado no APK.
+
+## Como o catálogo é montado
+
+1. O PO define em `filters/hf-filters.json` o que buscar no Hugging Face: autores, downloads, tamanho, quantização, inclusões, exclusões e o modelo padrão de cada perfil de aparelho (`LOW`, `MID`, `HIGH`).
+2. Toda semana, um workflow roda `scripts/update_catalog.py`, gera um novo `catalog/models.json` e abre um PR com o resumo das mudanças.
+3. O check `validate-catalog` valida o PR. O PO aceita (merge) ou rejeita (fecha). Um PR verde que ninguém revisou é aceito sozinho na semana seguinte, com e-mail ao PO.
+4. O merge na `main` publica o catálogo no Pages.
+
+O passo a passo para o PO está em [docs/GUIA-DO-PO.md](docs/GUIA-DO-PO.md).
+
+## Licenças dos modelos
+
+Só entram modelos com licença que **permite uso comercial**. A lista é fixa, fica em [`scripts/licenses.py`](scripts/licenses.py) e **não** é configurável pelo `hf-filters.json`. Mudar essa lista exige PR revisado pelo PO e a mesma mudança no app.
+
+| Licença | Atribuição exigida |
+| :--- | :--- |
+| `apache-2.0`, `mit`, `bsd-2-clause`, `bsd-3-clause` | nenhuma |
+| `llama3.1`, `llama3.2`, `llama3.3` | "Built with Llama" e a política de uso aceitável da Meta |
+| `gemma` | repasse dos Termos de Uso e da política de uso proibido do Gemma |
+
+## Estrutura
+
+```
+filters/hf-filters.json         filtros do PO (schema: schemas/hf-filters.schema.json)
+catalog/models.json             catálogo publicado (schema: schemas/models.schema.json)
+schemas/                        JSON Schemas (Draft 2020-12)
+scripts/licenses.py             lista fixa de licenças comerciais
+scripts/update_catalog.py       busca no Hugging Face e gera o catálogo
+scripts/requirements.txt        dependências com versões fixas
+tests/                          pytest
+docs/GUIA-DO-PO.md              guia do PO
+.github/workflows/              update-catalog, validate-catalog, publish-pages
+```
+
+`catalog/models.json`, `update_catalog.py` e os workflows semanal e de publicação chegam nas próximas tarefas da Sprint 2 do app.
+
+## Rodar os testes
+
+Python 3.12 ou mais novo:
+
+```bash
+python -m venv .venv
+.venv/bin/pip install -r scripts/requirements.txt   # no Windows: .venv\Scripts\pip
+.venv/bin/pytest -q
+```
+
+## Licença
+
+O conteúdo deste repositório (JSON do catálogo, schemas e scripts) está sob a [licença MIT](LICENSE). Os **modelos** listados no catálogo não fazem parte dele: cada um tem a própria licença, indicada no campo `license`.

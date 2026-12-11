@@ -1,0 +1,32 @@
+# bot-oferta-ai-catalog — instruções para o agente
+
+Catálogo público de modelos GGUF do app Bot Oferta AI. As specs ficam no repositório do app:
+`docs/specifications/implementation/release-01/sprint-02-catalogo-e-motor-llm/` (R1-S2-01 a R1-S2-03)
+e a spec de produto §6.1–§6.6. Elas prevalecem sobre este repositório.
+
+## O que este repositório faz
+- `filters/hf-filters.json` (editado pelo PO) diz o que buscar no Hugging Face.
+- `scripts/update_catalog.py` gera `catalog/models.json`; o workflow semanal abre o PR (D08).
+- O check `validate-catalog` (pytest e validação do catálogo) protege a `main`.
+- O merge na `main` publica `catalog/models.json` no GitHub Pages, que o app lê.
+
+## Regras que mais quebram
+- **Licenças só em `scripts/licenses.py` (D23).** Nunca leia licença de `hf-filters.json`: um campo
+  `licenseAllowlist` ou parecido é ignorado, com aviso no log e no PR. Mudar a lista exige PR revisado
+  pelo PO (CODEOWNERS) e a mesma mudança no app (`CommercialLicenses.kt`).
+- **O enum `license` de `schemas/models.schema.json` repete a lista** de `licenses.py`; um teste confere.
+- **`schemaVersion` é 1.** Mudar faz os apps instalados rejeitarem o catálogo. Campo novo entra como
+  opcional (ex.: `languages`, D73).
+- **Saída determinística:** mesma entrada, mesmo `models.json`, byte a byte (ordem de chaves e modelos fixa).
+- **`--today` nos testes:** nada de data do sistema; o script recebe a data de hoje por parâmetro.
+- **Testes sem rede:** Hugging Face e `requests` mockados.
+
+## Comandos
+- Testes: `pytest -q` (Python ≥ 3.12; dependências em `scripts/requirements.txt`, versões fixas).
+- Versões só do `docs/setup/versoes.md` §6 do repositório do app.
+
+## Não fazer
+- Merge de PR, push direto na `main`, `git push --force`, `--no-verify`.
+- Ler, imprimir ou gravar segredos (`CATALOG_APP_PRIVATE_KEY`, `SMTP_*`, `HF_TOKEN`).
+- Editar `catalog/models.json` à mão: ele sai do script.
+- Mudar a lista de licenças, os padrões de tier ou os filtros por conta própria: são decisões do PO.

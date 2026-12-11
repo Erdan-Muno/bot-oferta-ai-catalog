@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://erdan-muno.github.io/bot-oferta-ai-catalog/schemas/hf-filters.schema.json",
+  "type": "object",
+  "required": ["schemaVersion", "search", "constraints", "include", "exclude", "defaults", "promptProfileByFamily"],
+  "additionalProperties": true,
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "search": {
+      "type": "object", "additionalProperties": false,
+      "required": ["library","pipelineTag","authorsAllowlist","minDownloads30d","maxLastModifiedDays"],
+      "properties": {
+        "library": { "const": "gguf" },
+        "pipelineTag": { "type": "string" },
+        "authorsAllowlist": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "minDownloads30d": { "type": "integer", "minimum": 0 },
+        "maxLastModifiedDays": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "constraints": {
+      "type": "object", "additionalProperties": false,
+      "required": ["paramsBRange","quantizations","maxModelsPerFamily","preferOfficialPublisher"],
+      "properties": {
+        "paramsBRange": { "type": "array", "prefixItems": [{"type":"number"},{"type":"number"}], "minItems": 2, "maxItems": 2 },
+        "quantizations": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+        "maxModelsPerFamily": { "type": "integer", "minimum": 1 },
+        "preferOfficialPublisher": { "type": "boolean" }
+      }
+    },
+    "include": { "type": "array", "items": { "type": "object", "required": ["hfRepo","hfFile"],
+      "properties": { "hfRepo": {"type":"string"}, "hfFile": {"type":"string"}, "promptProfile": {"type":"string"} } } },
+    "exclude": { "type": "array", "items": { "type": "string" } },
+    "defaults": { "type": "object", "required": ["LOW","MID","HIGH"], "additionalProperties": false,
+      "properties": { "LOW": {"type":"string"}, "MID": {"type":"string"}, "HIGH": {"type":"string"} } },
+    "promptProfileByFamily": { "type": "object", "additionalProperties": { "type": "string" } },
+    "languagesByFamily": { "type": "object", "additionalProperties": { "type": "array", "items": { "type": "string", "pattern": "^[a-z]{2}$" } } }
+  }
+}
