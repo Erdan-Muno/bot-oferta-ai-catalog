@@ -5,7 +5,7 @@
     "pipelineTag": "text-generation",
     "authorsAllowlist": ["Qwen", "bartowski", "unsloth", "lmstudio-community", "google", "meta-llama"],
     "minDownloads30d": 5000,
-    "maxLastModifiedDays": 540
+    "maxLastModifiedDays": 1095
   },
   "constraints": {
     "paramsBRange": [0.5, 8.5],
@@ -16,7 +16,7 @@
   "include": [
     { "hfRepo": "Qwen/Qwen3-4B-GGUF", "hfFile": "Qwen3-4B-Q4_K_M.gguf", "promptProfile": "chatml-no-think" }
   ],
-  "exclude": ["*-abliterated*", "*uncensored*", "*-base-*"],
+  "exclude": ["*-abliterated*", "*uncensored*", "*-base-*", "*coder*"],
   "defaults": {
     "LOW": "qwen3-1.7b-instruct-q4km",
     "MID": "qwen3-4b-instruct-q4km",
