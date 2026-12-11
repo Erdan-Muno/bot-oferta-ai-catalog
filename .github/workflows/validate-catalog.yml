@@ -1,7 +1,7 @@
 # Check obrigatório na proteção da main (o nome do job é o nome do check). Roda em todo PR, sem filtro
 # de caminhos: com filtro, um PR só de documentação ficaria esperando um check que nunca roda.
-# A R1-S2-01 cria o arquivo com os testes; a R1-S2-03 acrescenta a validação do catálogo
-# (update_catalog.py --validate-only), que depende do script da R1-S2-02.
+# Além dos testes, revalida o catálogo atual: schema, lista fixa de licenças e HEAD dos downloadUrl
+# (update_catalog.py --validate-only; R1-S2-03, §6.6).
 name: validate-catalog
 on:
   pull_request:
@@ -16,3 +16,4 @@ jobs:
         with: { python-version: "3.14" }
       - run: pip install -r scripts/requirements.txt
       - run: pytest -q
+      - run: python scripts/update_catalog.py --validate-only --filters filters/hf-filters.json --catalog catalog/models.json --diff-out /tmp/diff.md

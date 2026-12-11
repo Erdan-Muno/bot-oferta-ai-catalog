@@ -1,0 +1,78 @@
+# Execução semanal do catálogo (R1-S2-03, D08, §6.6).
+# Passo 1: aceita (merge) ou fecha o PR da semana anterior e avisa o PO por e-mail.
+# Passo 2: roda o script sobre a main atualizada e, se o catálogo mudou, abre o PR da semana.
+# Tudo que escreve no repositório usa o token do GitHub App (DI11): PRs abertos e merges feitos com o
+# GITHUB_TOKEN não disparam outros workflows, e o check obrigatório validate-catalog nunca rodaria.
+name: update-catalog
+on:
+  schedule: [{ cron: "0 12 * * 1" }]     # segunda 12:00 UTC = 09:00 BRT
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: update-catalog, cancel-in-progress: false }
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - id: app
+        uses: actions/create-github-app-token@v3
+        with: { app-id: "${{ secrets.CATALOG_APP_ID }}", private-key: "${{ secrets.CATALOG_APP_PRIVATE_KEY }}" }
+      - uses: actions/checkout@v7
+        with: { token: "${{ steps.app.outputs.token }}", fetch-depth: 0 }
+      - uses: actions/setup-python@v7
+        with: { python-version: "3.14", cache: pip, cache-dependency-path: scripts/requirements.txt }
+      - run: pip install -r scripts/requirements.txt
+
+      # Passo 1 — PR da semana anterior
+      - id: previous
+        env: { GH_TOKEN: "${{ steps.app.outputs.token }}" }
+        run: python scripts/ci/accept_previous_pr.py --repo "$GITHUB_REPOSITORY" --out "$GITHUB_OUTPUT"
+      # Falha no SMTP não impede o passo 2; o job fica vermelho no fim (último passo).
+      - id: mail
+        if: steps.previous.outputs.action != 'none'
+        continue-on-error: true
+        uses: dawidd6/action-send-mail@27bf7a883db6de205849f760badd38a1a3ce0dd0 # v24
+        with:
+          server_address: ${{ secrets.SMTP_SERVER }}
+          server_port: ${{ secrets.SMTP_PORT }}
+          username: ${{ secrets.SMTP_USERNAME }}
+          password: ${{ secrets.SMTP_PASSWORD }}
+          require_tls: true
+          to: ${{ secrets.PO_EMAIL }}
+          from: Bot Oferta AI Catalog <${{ secrets.SMTP_USERNAME }}>
+          subject: ${{ steps.previous.outputs.subject }}
+          body: ${{ steps.previous.outputs.body }}
+      - if: steps.previous.outputs.action == 'merged'
+        run: git pull --ff-only origin main
+
+      # Passo 2 — nova execução
+      - id: run
+        env: { HF_TOKEN: "${{ secrets.HF_TOKEN }}" }
+        run: |
+          set +e
+          python scripts/update_catalog.py --filters filters/hf-filters.json \
+            --catalog catalog/models.json --diff-out catalog-diff.md
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+      - if: steps.run.outputs.code != '0' && steps.run.outputs.code != '3'
+        run: exit 1                        # falha visível; o GitHub notifica o dono do repositório
+      - if: steps.run.outputs.code == '0'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+        run: |
+          DATE=$(date -u +%F)
+          BRANCH="catalog/$DATE-${GITHUB_RUN_ID}"
+          # O e-mail do commit usa o ID do usuário bot do App, consultado na API.
+          BOT_ID=$(gh api "/users/${APP_SLUG}[bot]" --jq .id)
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${BOT_ID}+${APP_SLUG}[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git add catalog/models.json
+          git commit -m "Catálogo $DATE"
+          git push origin "$BRANCH"
+          gh pr create --base main --head "$BRANCH" --title "Catálogo $DATE" \
+            --label catalog-update --body-file catalog-diff.md
+      - if: steps.mail.outcome == 'failure'
+        run: |
+          echo "::error::O e-mail ao PO não foi enviado. Confira os segredos de SMTP."
+          exit 1

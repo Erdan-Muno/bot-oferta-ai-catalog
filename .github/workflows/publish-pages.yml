@@ -1,0 +1,27 @@
+# Publica catalog/ no GitHub Pages a cada mudança do models.json na main (R1-S2-03, §6.1).
+# O app lê https://<usuario-github>.github.io/bot-oferta-ai-catalog/models.json. O merge feito pelo
+# GitHub App dispara este workflow; um merge feito com o GITHUB_TOKEN não dispararia.
+name: publish-pages
+on:
+  push:
+    branches: [main]
+    paths: [catalog/models.json]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: { group: pages, cancel-in-progress: false }
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}models.json
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: catalog }
+      - id: deployment
+        uses: actions/deploy-pages@v5

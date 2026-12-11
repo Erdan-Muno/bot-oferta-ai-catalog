@@ -1,0 +1,7 @@
+# Propõe atualizações das actions dos workflows (R1-S2-03). A action de terceiros fica fixada por SHA,
+# com a versão em comentário; o Dependabot atualiza os dois.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
