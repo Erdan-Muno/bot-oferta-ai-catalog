@@ -12,7 +12,7 @@ import pytest
 from ci import accept_previous_pr as app
 
 REPO = "dono/bot-oferta-ai-catalog"
-TODAY = "2026-12-14"
+NOW = "2026-12-14T12:00:00Z"  # segunda-feira da execução seguinte
 
 PR_BODY = """## Catálogo 2026-12-07
 
@@ -89,7 +89,7 @@ def view(rollup: list[dict], mergeable: str = "MERGEABLE", body: str = PR_BODY) 
 def run(tmp_path: Path, gh: FakeGh) -> dict[str, str]:
     out = tmp_path / "github_output"
     sleeps: list[float] = []
-    assert app.main(["--repo", REPO, "--out", str(out), "--today", TODAY], gh=gh, sleep=sleeps.append) == 0
+    assert app.main(["--repo", REPO, "--out", str(out), "--now", NOW], gh=gh, sleep=sleeps.append) == 0
     return parse_output(out.read_text(encoding="utf-8"))
 
 
@@ -114,7 +114,7 @@ def parse_output(text: str) -> dict[str, str]:
 def test_no_open_pr_writes_action_none(tmp_path):
     gh = FakeGh([], {})
     out = run(tmp_path, gh)
-    assert out == {"action": "none", "subject": "", "body": ""}
+    assert out == {"action": "none", "waiting": "false", "subject": "", "body": ""}
     assert gh.writes() == []
 
 
@@ -243,7 +243,31 @@ def test_run_gh_calls_the_gh_binary(monkeypatch):
 
 
 def test_today_defaults_to_utc_date(tmp_path):
-    gh = FakeGh([pr(7, "2026-12-07T12:03:00Z")], {7: [view(RED)]})
+    gh = FakeGh([pr(7, "2020-01-06T12:03:00Z")], {7: [view(RED)]})
     app.main(["--repo", REPO, "--out", str(tmp_path / "o")], gh=gh, sleep=lambda _: None)
     comment = gh.writes()[0][-1]
     assert re.match(r"❌ Fechado em \d{4}-\d{2}-\d{2} sem aceite", comment)
+
+
+def test_pr_younger_than_six_days_waits_and_blocks_a_new_pr(tmp_path):
+    """D150: um re-run ou uma execução manual não decide o PR que acabou de ser aberto."""
+    gh = FakeGh([pr(13, "2026-12-14T12:04:00Z")], {13: [view(GREEN)]})
+    out = run(tmp_path, gh)
+    assert gh.writes() == []
+    assert not any(c[:2] == ["pr", "view"] for c in gh.calls)
+    assert out == {"action": "none", "waiting": "true", "subject": "", "body": ""}
+
+
+def test_six_days_is_old_enough(tmp_path):
+    gh = FakeGh([pr(14, "2026-12-08T12:00:00Z")], {14: [view(GREEN)]})
+    out = run(tmp_path, gh)
+    assert out["action"] == "merged" and out["waiting"] == "false"
+
+
+def test_old_pr_is_decided_while_a_young_one_waits(tmp_path):
+    old, young = pr(15, "2026-12-07T12:03:00Z"), pr(16, "2026-12-14T11:00:00Z")
+    gh = FakeGh([young, old], {15: [view(GREEN)], 16: [view(GREEN)]})
+    out = run(tmp_path, gh)
+    assert [c[:3] for c in gh.writes()] == [["pr", "merge", "15"], ["pr", "edit", "15"], ["pr", "comment", "15"]]
+    assert out["action"] == "merged" and out["waiting"] == "true"
+    assert out["subject"] == "[Bot Oferta AI] Catálogo aceito automaticamente: Catálogo 2026-12-07"

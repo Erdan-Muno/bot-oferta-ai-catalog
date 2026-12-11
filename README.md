@@ -52,7 +52,7 @@ docs/GUIA-DO-PO.md              guia do PO
 
 | Workflow | Quando roda | O que faz |
 | :--- | :--- | :--- |
-| `update-catalog` | segunda 12:00 UTC e manual | aceita ou fecha o PR da semana anterior (com e-mail ao PO) e abre o PR da semana |
+| `update-catalog` | segunda 12:00 UTC e manual | aceita ou fecha o PR aberto há 6 dias ou mais (com e-mail ao PO) e abre o PR da semana; um PR mais novo fica esperando o PO (D150) |
 | `validate-catalog` | todo PR | testes e validação do `models.json` (schema, licenças e `HEAD` dos `downloadUrl`); check obrigatório da `main` |
 | `publish-pages` | merge que muda `catalog/models.json`, e manual | publica `catalog/` no GitHub Pages |
 

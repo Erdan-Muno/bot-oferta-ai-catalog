@@ -52,7 +52,9 @@ licença e o modelo padrão de cada perfil. Se nada mudou, não chega PR.
 ## 4. Aceite automático
 
 Se você não fizer nada, a execução da segunda-feira seguinte decide o PR antes de procurar modelos
-de novo:
+de novo. Só é decidido o PR aberto há **6 dias ou mais**: um PR mais novo, como o que acabou de ser
+aberto, fica esperando a sua revisão mesmo numa execução manual ou num **Re-run**, e enquanto ele
+estiver aberto nenhum PR novo é aberto.
 
 - **check `validate-catalog` verde e sem conflito:** o PR é aceito (merge), ganha a label
   `auto-accepted` e um comentário com a data, e você recebe um e-mail com o link e o resumo dos
@@ -72,7 +74,7 @@ Acrescente o nome dele (ou um padrão com `*`) à lista `exclude` em `filters/hf
 Edite `defaults` em `filters/hf-filters.json` com o `id` de um modelo que já esteja no catálogo.
 Os usuários Free daquele perfil passam a baixar o novo modelo, só no Wi-Fi.
 
-## 7. Solução de problemas (R1-S2-03)
+## 7. Solução de problemas
 
 - **Check vermelho no PR:** abra o check `validate-catalog` e leia a primeira linha de erro.
 - **Workflow semanal falhou:** veja a aba **Actions**. Causas comuns: perfil sem modelo padrão,
@@ -81,5 +83,6 @@ Os usuários Free daquele perfil passam a baixar o novo modelo, só no Wi-Fi.
   não foi enviado". Confira os segredos de SMTP do repositório (`SMTP_SERVER`, `SMTP_PORT`,
   `SMTP_USERNAME`, `SMTP_PASSWORD`, `PO_EMAIL`). O PR da semana é aberto mesmo assim.
 - **Rodar fora de hora:** aba **Actions** → **update-catalog** → **Run workflow**. A execução manual
-  também decide o PR aberto, como a de segunda-feira.
+  segue as mesmas regras da de segunda-feira: decide só o PR aberto há 6 dias ou mais e não abre PR
+  novo enquanto houver um mais novo esperando a sua revisão.
 - **Publicar de novo sem mudar o catálogo:** aba **Actions** → **publish-pages** → **Run workflow**.

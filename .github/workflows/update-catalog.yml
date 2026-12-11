@@ -1,5 +1,6 @@
 # Execução semanal do catálogo (R1-S2-03, D08, §6.6).
-# Passo 1: aceita (merge) ou fecha o PR da semana anterior e avisa o PO por e-mail.
+# Passo 1: aceita (merge) ou fecha o PR da semana anterior e avisa o PO por e-mail. Só PR aberto há 6 dias
+#          ou mais é decidido (D150); um mais novo fica esperando o PO, e o passo 2 não roda.
 # Passo 2: roda o script sobre a main atualizada e, se o catálogo mudou, abre o PR da semana.
 # Tudo que escreve no repositório usa o token do GitHub App (DI11): PRs abertos e merges feitos com o
 # GITHUB_TOKEN não disparam outros workflows, e o check obrigatório validate-catalog nunca rodaria.
@@ -45,15 +46,19 @@ jobs:
       - if: steps.previous.outputs.action == 'merged'
         run: git pull --ff-only origin main
 
+      - if: steps.previous.outputs.waiting == 'true'
+        run: echo "::notice::Há PR do catálogo aberto há menos de 6 dias esperando a revisão do PO; nenhum PR novo nesta execução (D150)."
+
       # Passo 2 — nova execução
       - id: run
+        if: steps.previous.outputs.waiting != 'true'
         env: { HF_TOKEN: "${{ secrets.HF_TOKEN }}" }
         run: |
           set +e
           python scripts/update_catalog.py --filters filters/hf-filters.json \
             --catalog catalog/models.json --diff-out catalog-diff.md
           echo "code=$?" >> "$GITHUB_OUTPUT"
-      - if: steps.run.outputs.code != '0' && steps.run.outputs.code != '3'
+      - if: steps.run.conclusion == 'success' && steps.run.outputs.code != '0' && steps.run.outputs.code != '3'
         run: exit 1                        # falha visível; o GitHub notifica o dono do repositório
       - if: steps.run.outputs.code == '0'
         env:

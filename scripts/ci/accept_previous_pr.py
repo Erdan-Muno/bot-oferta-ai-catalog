@@ -1,11 +1,16 @@
 """Passo 1 do workflow semanal: decide o destino do PR da semana anterior (R1-S2-03, D08, §6.6).
 
 Para cada PR aberto com a label `catalog-update`, do mais antigo para o mais novo:
+- aberto há menos de 6 dias → fica esperando a revisão do PO (D150): um re-run ou uma execução manual
+  não decide o PR que acabou de ser aberto;
 - todos os checks verdes e sem conflito → merge (squash), label `auto-accepted` e comentário;
 - algum check vermelho, pendente, nenhum check ou conflito → fecha o PR com o motivo.
 
-Escreve `action` (`none`, `merged` ou `closed`), `subject` e `body` do e-mail ao PO em `$GITHUB_OUTPUT`.
-`action` é `merged` se ao menos um PR foi aceito: o workflow então atualiza a `main` antes do passo 2.
+Escreve em `$GITHUB_OUTPUT`:
+- `action` (`none`, `merged` ou `closed`), `subject` e `body` do e-mail ao PO. `action` é `merged` se ao
+  menos um PR foi aceito: o workflow então atualiza a `main` antes do passo 2;
+- `waiting` (`true` ou `false`): há PR esperando a revisão; o workflow então não roda o passo 2, para não
+  abrir um segundo PR.
 
 Todo acesso ao GitHub passa pelo `gh` (com o token do GitHub App em `GH_TOKEN`); os testes trocam o
 executor por um falso.
@@ -21,12 +26,14 @@ import sys
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 LABEL_UPDATE = "catalog-update"
 LABEL_ACCEPTED = "auto-accepted"
 SUBJECT_PREFIX = "[Bot Oferta AI]"
 EMAIL_SECTIONS = ("Adicionados", "Depreciados", "Removidos", "Excluídos por licença")
+# D150: só PR aberto há 6 dias ou mais é decidido (a execução agendada é semanal).
+MIN_AGE = timedelta(days=6)
 # O GitHub calcula o `mergeable` sob demanda: a primeira consulta pode vir UNKNOWN.
 MERGEABLE_RETRIES = 3
 MERGEABLE_RETRY_DELAY_S = 5
@@ -108,10 +115,11 @@ def _single_line(text: str) -> str:
 class Acceptor:
     """Processa os PRs abertos do catálogo com um executor de `gh` injetável."""
 
-    def __init__(self, repo: str, today: date, gh: GhRunner = run_gh,
+    def __init__(self, repo: str, now: datetime, gh: GhRunner = run_gh,
                  sleep: Callable[[float], None] = time.sleep) -> None:
         self.repo = repo
-        self.today = today.isoformat()
+        self.now = now
+        self.today = now.date().isoformat()
         self.gh = gh
         self.sleep = sleep
 
@@ -122,6 +130,11 @@ class Acceptor:
         prs = self._json(["pr", "list", "--label", LABEL_UPDATE, "--state", "open", "--limit", "100",
                           "--json", "number,title,url,createdAt,headRefName"]) or []
         return sorted(prs, key=lambda pr: (pr["createdAt"], pr["number"]))
+
+    def is_due(self, pr: dict) -> bool:
+        """O PR está aberto há pelo menos `MIN_AGE` (D150)."""
+        created = datetime.fromisoformat(pr["createdAt"].replace("Z", "+00:00"))
+        return self.now - created >= MIN_AGE
 
     def details(self, number: int) -> dict:
         fields = ["pr", "view", str(number), "--json", "statusCheckRollup,mergeable,body"]
@@ -192,36 +205,49 @@ def email(outcomes: Sequence[Outcome]) -> tuple[str, str, str]:
     return action, subject, body
 
 
-def write_outputs(path: str, action: str, subject: str, body: str) -> None:
+def write_outputs(path: str, action: str, subject: str, body: str, waiting: bool = False) -> None:
     """Acrescenta as saídas ao `$GITHUB_OUTPUT`; o corpo multilinha vai entre delimitadores `EOF`."""
     delimiter = "EOF"
     if delimiter in body.splitlines():
         delimiter = f"EOF_{secrets.token_hex(8)}"
     with open(path, "a", encoding="utf-8", newline="\n") as out:
         out.write(f"action={action}\n")
+        out.write(f"waiting={'true' if waiting else 'false'}\n")
         out.write(f"subject={_single_line(subject)}\n")
         out.write(f"body<<{delimiter}\n{body.rstrip(chr(10))}\n{delimiter}\n")
+
+
+def _utc_datetime(text: str) -> datetime:
+    value = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
 
 
 def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--repo", required=True, help="dono/repositório, ex.: $GITHUB_REPOSITORY")
     parser.add_argument("--out", required=True, help="arquivo de saídas, ex.: $GITHUB_OUTPUT")
-    parser.add_argument("--today", type=date.fromisoformat, help="data dos comentários (padrão: hoje, UTC)")
+    parser.add_argument("--now", type=_utc_datetime,
+                        help="instante da execução, ISO 8601 (padrão: agora, UTC); serve aos testes")
     return parser.parse_args(argv)
 
 
 def main(argv: Sequence[str] | None = None, gh: GhRunner = run_gh,
          sleep: Callable[[float], None] = time.sleep) -> int:
     args = parse_args(argv)
-    today = args.today or datetime.now(timezone.utc).date()
-    acceptor = Acceptor(args.repo, today, gh, sleep)
-    outcomes = [acceptor.process(pr) for pr in acceptor.open_prs()]
-    for o in outcomes:
-        print(f"PR #{o.number}: {'aceito' if o.merged else 'fechado'}" + ("" if o.merged else f" ({o.reason})"))
+    acceptor = Acceptor(args.repo, args.now or datetime.now(timezone.utc), gh, sleep)
+    outcomes: list[Outcome] = []
+    waiting: list[int] = []
+    for pr in acceptor.open_prs():
+        if not acceptor.is_due(pr):
+            waiting.append(pr["number"])
+            print(f"PR #{pr['number']}: aberto há menos de {MIN_AGE.days} dias, esperando a revisão do PO")
+            continue
+        outcome = acceptor.process(pr)
+        outcomes.append(outcome)
+        print(f"PR #{outcome.number}: " + ("aceito" if outcome.merged else f"fechado ({outcome.reason})"))
     action, subject, body = email(outcomes)
-    write_outputs(args.out, action, subject, body)
-    print(f"action={action}")
+    write_outputs(args.out, action, subject, body, waiting=bool(waiting))
+    print(f"action={action} waiting={str(bool(waiting)).lower()}")
     return 0
 
 
