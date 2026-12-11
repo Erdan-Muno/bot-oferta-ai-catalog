@@ -36,14 +36,29 @@ filters/hf-filters.json         filtros do PO (schema: schemas/hf-filters.schema
 catalog/models.json             catálogo publicado (schema: schemas/models.schema.json)
 schemas/                        JSON Schemas (Draft 2020-12)
 scripts/licenses.py             lista fixa de licenças comerciais
-scripts/update_catalog.py       busca no Hugging Face e gera o catálogo
+scripts/update_catalog.py       busca no Hugging Face e gera o catálogo (CLI)
+scripts/hf_source.py            acesso ao Hugging Face
+scripts/gguf_header.py          leitor do cabeçalho GGUF por HTTP Range
+scripts/catalog_merge.py        mescla, padrões, validação, saída e diff
 scripts/requirements.txt        dependências com versões fixas
 tests/                          pytest
 docs/GUIA-DO-PO.md              guia do PO
 .github/workflows/              update-catalog, validate-catalog, publish-pages
 ```
 
-`catalog/models.json`, `update_catalog.py` e os workflows semanal e de publicação chegam nas próximas tarefas da Sprint 2 do app.
+Os workflows semanal e de publicação chegam na R1-S2-03 do app.
+
+## Rodar o script
+
+```bash
+python scripts/update_catalog.py --filters filters/hf-filters.json --catalog catalog/models.json \
+    --diff-out catalog-diff.md [--today AAAA-MM-DD] [--validate-only] [--skip-head]
+```
+
+- Códigos de saída: `0` o catálogo mudou, `3` nada mudou, `1` erro (o arquivo não é escrito).
+- `HF_TOKEN` (variável de ambiente, opcional) aumenta o limite de consultas ao Hugging Face.
+- `--validate-only` só valida os filtros e o `models.json` atual; `--skip-head` não confere os `downloadUrl`.
+- `catalog-diff.md` é o resumo para o corpo do PR (fica fora do git).
 
 ## Rodar os testes
 

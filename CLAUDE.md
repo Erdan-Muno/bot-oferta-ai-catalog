@@ -22,7 +22,10 @@ e a spec de produto §6.1–§6.6. Elas prevalecem sobre este repositório.
 - **Testes sem rede:** Hugging Face e `requests` mockados.
 
 ## Comandos
-- Testes: `pytest -q` (Python ≥ 3.12; dependências em `scripts/requirements.txt`, versões fixas).
+- Testes: `.venv/Scripts/python -m pytest -q` (Windows) ou `.venv/bin/pytest -q`. O `.venv` fica fora do git e
+  só recebe `pip install -r scripts/requirements.txt` (versões fixas), autorizado pelo PO (D146).
+- Script: `python scripts/update_catalog.py --filters filters/hf-filters.json --catalog catalog/models.json
+  --diff-out catalog-diff.md`; códigos 0 (mudou), 3 (igual), 1 (erro). Testes sem rede: `FakeSource` em `tests/conftest.py`.
 - Versões só do `docs/setup/versoes.md` §6 do repositório do app.
 
 ## Não fazer
