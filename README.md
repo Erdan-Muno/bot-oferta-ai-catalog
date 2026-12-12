@@ -41,12 +41,22 @@ scripts/hf_source.py            acesso ao Hugging Face
 scripts/gguf_header.py          leitor do cabeçalho GGUF por HTTP Range
 scripts/catalog_merge.py        mescla, padrões, validação, saída e diff
 scripts/requirements.txt        dependências com versões fixas
+scripts/ci/accept_previous_pr.py  aceite automático do PR da semana anterior
 tests/                          pytest
 docs/GUIA-DO-PO.md              guia do PO
 .github/workflows/              update-catalog, validate-catalog, publish-pages
+.github/dependabot.yml          atualizações das actions
 ```
 
-Os workflows semanal e de publicação chegam na R1-S2-03 do app.
+### Workflows
+
+| Workflow | Quando roda | O que faz |
+| :--- | :--- | :--- |
+| `update-catalog` | segunda 12:00 UTC e manual | aceita ou fecha o PR aberto há 6 dias ou mais (com e-mail ao PO) e abre o PR da semana; um PR mais novo fica esperando o PO (D150) |
+| `validate-catalog` | todo PR | testes e validação do `models.json` (schema, licenças e `HEAD` dos `downloadUrl`); check obrigatório da `main` |
+| `publish-pages` | merge que muda `catalog/models.json`, e manual | publica `catalog/` no GitHub Pages |
+
+O workflow semanal usa o GitHub App `botoferta-catalog-bot`: PRs e merges feitos com o `GITHUB_TOKEN` não disparam os outros workflows. Segredos: `CATALOG_APP_ID`, `CATALOG_APP_PRIVATE_KEY`, `HF_TOKEN` (opcional), `SMTP_SERVER`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` e `PO_EMAIL`.
 
 ## Rodar o script
 

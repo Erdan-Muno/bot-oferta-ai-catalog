@@ -7,6 +7,11 @@ e a spec de produto §6.1–§6.6. Elas prevalecem sobre este repositório.
 ## O que este repositório faz
 - `filters/hf-filters.json` (editado pelo PO) diz o que buscar no Hugging Face.
 - `scripts/update_catalog.py` gera `catalog/models.json`; o workflow semanal abre o PR (D08).
+- `scripts/ci/accept_previous_pr.py` aceita (merge) ou fecha o PR da semana anterior e monta o e-mail
+  ao PO; todo acesso ao GitHub passa pelo `gh`, trocado por um falso nos testes.
+- Escritas no repositório pelos workflows usam o token do GitHub App, nunca o `GITHUB_TOKEN`.
+- Action de terceiros fixada por SHA de commit, com a versão em comentário; as do `actions/` pela
+  versão maior.
 - O check `validate-catalog` (pytest e validação do catálogo) protege a `main`.
 - O merge na `main` publica `catalog/models.json` no GitHub Pages, que o app lê.
 

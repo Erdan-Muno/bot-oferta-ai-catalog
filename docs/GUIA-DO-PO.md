@@ -1,7 +1,6 @@
 # Guia do PO — catálogo de modelos
 
-> **Rascunho** (Sprint 2). A versão final, revisada pelo PO, sai na R1-S7-02. As partes marcadas
-> "(R1-S2-02)" e "(R1-S2-03)" serão completadas quando o script e os workflows existirem.
+> **Rascunho** (Sprint 2). A versão final, revisada pelo PO, sai na R1-S7-02.
 
 ## 1. O que é o catálogo
 
@@ -39,18 +38,32 @@ fixa em `scripts/licenses.py`. Se você acrescentar um campo como `licenseAllowl
 será ignorado e o PR mostrará um aviso. Para mudar a lista, fale com a equipe: a mudança exige
 alteração no script e no app.
 
-## 3. Revisar o PR semanal (R1-S2-03)
+## 3. Revisar o PR semanal
 
-Toda semana chega um PR com o resumo das mudanças no corpo: modelos adicionados, modelos que saíram,
-mudanças de padrão e modelos excluídos por licença.
+Toda segunda-feira, às 09:00 (horário de Brasília), um workflow procura modelos novos. Se o catálogo
+mudou, chega um PR chamado **Catálogo AAAA-MM-DD**, com a label `catalog-update` e o resumo das
+mudanças no corpo: modelos adicionados, alterados, depreciados e removidos, modelos excluídos por
+licença e o modelo padrão de cada perfil. Se nada mudou, não chega PR.
 
-- **Aceitar:** faça o merge do PR.
-- **Rejeitar:** feche o PR.
+- **Aceitar:** faça o merge do PR (**Merge pull request**). O catálogo é publicado em poucos minutos.
+- **Rejeitar:** feche o PR (**Close pull request**). Nada do PR é aceito. Na semana seguinte o mesmo
+  modelo pode voltar; para barrar um modelo para sempre, veja a seção 5.
 
-## 4. Aceite automático (R1-S2-03)
+## 4. Aceite automático
 
-Se você não fizer nada, na segunda-feira seguinte o PR é aceito sozinho, desde que o check esteja
-verde, e você recebe um e-mail. Para desfazer, use o botão **Revert** no PR aceito.
+Se você não fizer nada, a execução da segunda-feira seguinte decide o PR antes de procurar modelos
+de novo. Só é decidido o PR aberto há **6 dias ou mais**: um PR mais novo, como o que acabou de ser
+aberto, fica esperando a sua revisão mesmo numa execução manual ou num **Re-run**, e enquanto ele
+estiver aberto nenhum PR novo é aberto.
+
+- **check `validate-catalog` verde e sem conflito:** o PR é aceito (merge), ganha a label
+  `auto-accepted` e um comentário com a data, e você recebe um e-mail com o link e o resumo dos
+  modelos adicionados, depreciados, removidos e excluídos por licença;
+- **check vermelho, ainda rodando ou conflito:** o PR é fechado sem aceite, com um comentário com o
+  motivo, e você recebe um e-mail com o motivo e o link da execução que falhou.
+
+Depois disso a execução abre o PR da semana, se o catálogo mudou. Para desfazer um aceite automático,
+use o botão **Revert** no PR aceito.
 
 ## 5. Barrar um modelo para sempre
 
@@ -61,9 +74,15 @@ Acrescente o nome dele (ou um padrão com `*`) à lista `exclude` em `filters/hf
 Edite `defaults` em `filters/hf-filters.json` com o `id` de um modelo que já esteja no catálogo.
 Os usuários Free daquele perfil passam a baixar o novo modelo, só no Wi-Fi.
 
-## 7. Solução de problemas (R1-S2-03)
+## 7. Solução de problemas
 
 - **Check vermelho no PR:** abra o check `validate-catalog` e leia a primeira linha de erro.
 - **Workflow semanal falhou:** veja a aba **Actions**. Causas comuns: perfil sem modelo padrão,
   Hugging Face fora do ar.
-- **E-mail não chegou:** confira os segredos de SMTP do repositório.
+- **E-mail não chegou:** a execução fica vermelha na aba **Actions**, com o aviso "O e-mail ao PO
+  não foi enviado". Confira os segredos de SMTP do repositório (`SMTP_SERVER`, `SMTP_PORT`,
+  `SMTP_USERNAME`, `SMTP_PASSWORD`, `PO_EMAIL`). O PR da semana é aberto mesmo assim.
+- **Rodar fora de hora:** aba **Actions** → **update-catalog** → **Run workflow**. A execução manual
+  segue as mesmas regras da de segunda-feira: decide só o PR aberto há 6 dias ou mais e não abre PR
+  novo enquanto houver um mais novo esperando a sua revisão.
+- **Publicar de novo sem mudar o catálogo:** aba **Actions** → **publish-pages** → **Run workflow**.
