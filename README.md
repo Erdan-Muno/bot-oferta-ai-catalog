@@ -56,7 +56,7 @@ docs/GUIA-DO-PO.md              guia do PO
 | `validate-catalog` | todo PR | testes e validação do `models.json` (schema, licenças e `HEAD` dos `downloadUrl`); check obrigatório da `main` |
 | `publish-pages` | merge que muda `catalog/models.json`, e manual | publica `catalog/` no GitHub Pages |
 
-O workflow semanal usa o GitHub App `botoferta-catalog-bot`: PRs e merges feitos com o `GITHUB_TOKEN` não disparam os outros workflows. Segredos: `CATALOG_APP_ID`, `CATALOG_APP_PRIVATE_KEY`, `HF_TOKEN` (opcional), `SMTP_SERVER`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` e `PO_EMAIL`.
+O workflow semanal usa o GitHub App `botoferta-catalog-bot`: PRs e merges feitos com o `GITHUB_TOKEN` não disparam os outros workflows. Variável do repositório: `CATALOG_APP_CLIENT_ID` (o Client ID do App, que não é segredo). Segredos: `CATALOG_APP_PRIVATE_KEY`, `HF_TOKEN` (opcional), `SMTP_SERVER`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` e `PO_EMAIL`.
 
 ## Rodar o script
 
