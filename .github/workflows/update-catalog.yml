@@ -15,9 +15,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
+      # O Client ID do App não é segredo: fica na variável do repositório (D151).
       - id: app
         uses: actions/create-github-app-token@v3
-        with: { app-id: "${{ secrets.CATALOG_APP_ID }}", private-key: "${{ secrets.CATALOG_APP_PRIVATE_KEY }}" }
+        with: { client-id: "${{ vars.CATALOG_APP_CLIENT_ID }}", private-key: "${{ secrets.CATALOG_APP_PRIVATE_KEY }}" }
       - uses: actions/checkout@v7
         with: { token: "${{ steps.app.outputs.token }}", fetch-depth: 0 }
       - uses: actions/setup-python@v7
