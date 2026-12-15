@@ -74,7 +74,31 @@ Acrescente o nome dele (ou um padrão com `*`) à lista `exclude` em `filters/hf
 Edite `defaults` em `filters/hf-filters.json` com o `id` de um modelo que já esteja no catálogo.
 Os usuários Free daquele perfil passam a baixar o novo modelo, só no Wi-Fi.
 
-## 7. Solução de problemas
+## 7. Taxa de acerto dos modelos
+
+Cada modelo do catálogo pode ter uma **taxa de acerto** (`accuracy`, de 0 a 100%), que o app mostra no
+Gerenciador de Modelos e na lista de modelos do VIP (ex.: *"Taxa de acerto: 90% (Alta)"*).
+
+- **O que ela mede:** quantas de 50 mensagens fictícias de ofertas o modelo classifica certo (é ou não é
+  oferta do produto procurado), com o mesmo prompt que o app usa. As mensagens e os rótulos vêm do app
+  (`eval/eval-bundle.json`). A velocidade não entra, porque muda a cada aparelho.
+- **Só informativa:** a nota não muda o modelo padrão de cada perfil (`defaults`), nem a ordem ou o filtro
+  da lista no app. Um modelo com nota baixa continua no catálogo; quem escolhe é o usuário VIP.
+- **Quando ela é calculada:** na execução semanal, depois da busca, num computador do GitHub, sem aparelho.
+  Entram os modelos ativos sem nota, os de **arquivo novo** (o `sha256` mudou, e a nota antiga é apagada) e
+  os avaliados com um **pacote anterior** (o app mudou o prompt ou as mensagens e subiu o `evalVersion`).
+  Cada execução tem até 100 minutos de avaliação; o que não couber fica para a semana seguinte.
+- **Primeira carga (D183):** as notas iniciais foram calculadas num PC, na CPU, com o mesmo script, o mesmo
+  pacote e o mesmo `llama-server` do workflow. O Qwen2.5 0.5B ficou para a primeira execução do workflow.
+- **No PR da semana:** a seção "Taxa de acerto" do corpo lista a nota anterior e a nova de cada modelo, as
+  respostas inválidas e os modelos não avaliados, com o motivo (ex.: perfil que o pacote não cobre, falha
+  de download).
+- **Como forçar uma reavaliação:** rode `python scripts/evaluate_models.py` com `--force` localmente (o
+  comando completo está no início do script; `--models <id>` avalia só esse modelo) ou dispare o workflow (aba **Actions** → **update-catalog** →
+  **Run workflow**), que avalia os modelos pendentes. O workflow só avalia quando não há PR da semana aberto há
+  menos de 6 dias esperando a sua revisão (seção 4).
+
+## 8. Solução de problemas
 
 - **Check vermelho no PR:** abra o check `validate-catalog` e leia a primeira linha de erro.
 - **Workflow semanal falhou:** veja a aba **Actions**. Causas comuns: perfil sem modelo padrão,

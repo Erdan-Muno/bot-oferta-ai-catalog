@@ -22,6 +22,27 @@ def test_same_id_keeps_added_at_and_updates_the_rest():
     assert result.added == []
 
 
+ACCURACY = {"percent": 90, "evalVersion": 1, "evaluatedAt": "2026-12-07"}
+
+
+def test_same_sha256_keeps_the_accuracy():
+    """R1-S2-09 §3: a nota vale para o arquivo; a busca não a traz, a mescla a mantém."""
+    result = merge([model("m1", accuracy=ACCURACY)], [model("m1", revision="c" * 40)], TODAY)
+    assert result.models[0]["accuracy"] == ACCURACY
+    assert ("m1", "accuracy", ACCURACY, None) not in result.altered
+
+
+def test_new_sha256_drops_the_accuracy():
+    result = merge([model("m1", accuracy=ACCURACY)], [model("m1", sha256="d" * 64)], TODAY)
+    assert "accuracy" not in result.models[0]
+    assert ("m1", "accuracy", ACCURACY, None) in result.altered
+
+
+def test_deprecated_model_keeps_its_accuracy():
+    result = merge([model("m1", accuracy=ACCURACY)], [], TODAY)
+    assert result.models[0]["accuracy"] == ACCURACY
+
+
 def test_new_id_is_added_today():
     result = merge([], [model("m2")], TODAY)
     assert result.models[0]["addedAt"] == TODAY.isoformat()

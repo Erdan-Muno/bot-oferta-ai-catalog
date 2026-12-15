@@ -1,12 +1,15 @@
 # bot-oferta-ai-catalog — instruções para o agente
 
 Catálogo público de modelos GGUF do app Bot Oferta AI. As specs ficam no repositório do app:
-`docs/specifications/implementation/release-01/sprint-02-catalogo-e-motor-llm/` (R1-S2-01 a R1-S2-03)
+`docs/specifications/implementation/release-01/sprint-02-catalogo-e-motor-llm/` (R1-S2-01 a R1-S2-03 e R1-S2-09)
 e a spec de produto §6.1–§6.6. Elas prevalecem sobre este repositório.
 
 ## O que este repositório faz
 - `filters/hf-filters.json` (editado pelo PO) diz o que buscar no Hugging Face.
 - `scripts/update_catalog.py` gera `catalog/models.json`; o workflow semanal abre o PR (D08).
+- `scripts/evaluate_models.py` (R1-S2-09) calcula a taxa de acerto (`accuracy`) de cada modelo com um
+  `llama-server` oficial na CPU. O texto avaliado vem pronto do `eval/eval-bundle.json`, exportado pelo app:
+  **nunca monte prompt em Python**. Pacote novo só por PR com a cópia do app (`EvalBundleTest`).
 - `scripts/ci/accept_previous_pr.py` aceita (merge) ou fecha o PR da semana anterior e monta o e-mail
   ao PO; todo acesso ao GitHub passa pelo `gh`, trocado por um falso nos testes.
 - Escritas no repositório pelos workflows usam o token do GitHub App, nunca o `GITHUB_TOKEN`.
@@ -23,6 +26,10 @@ e a spec de produto §6.1–§6.6. Elas prevalecem sobre este repositório.
 - **`schemaVersion` é 1.** Mudar faz os apps instalados rejeitarem o catálogo. Campo novo entra como
   opcional (ex.: `languages`, D73).
 - **Saída determinística:** mesma entrada, mesmo `models.json`, byte a byte (ordem de chaves e modelos fixa).
+- **`accuracy` é da versão do arquivo:** a mescla a mantém só com o mesmo `sha256`. A nota não entra nas
+  regras de `defaults` (D165).
+- **Tag do llama.cpp:** o `eval/llama-server.lock` tem a mesma tag do pacote (`llamaCpp`); o script recusa
+  tags diferentes.
 - **`--today` nos testes:** nada de data do sistema; o script recebe a data de hoje por parâmetro.
 - **Testes sem rede:** Hugging Face e `requests` mockados.
 
@@ -31,6 +38,11 @@ e a spec de produto §6.1–§6.6. Elas prevalecem sobre este repositório.
   só recebe `pip install -r scripts/requirements.txt` (versões fixas), autorizado pelo PO (D146).
 - Script: `python scripts/update_catalog.py --filters filters/hf-filters.json --catalog catalog/models.json
   --diff-out catalog-diff.md`; códigos 0 (mudou), 3 (igual), 1 (erro). Testes sem rede: `FakeSource` em `tests/conftest.py`.
+- Taxa de acerto: `python scripts/evaluate_models.py --catalog catalog/models.json --bundle eval/eval-bundle.json
+  --server-lock eval/llama-server.lock --budget-minutes 100 [--diff catalog-diff.md] [--force]`; códigos 0, 3 e 1
+  como acima. No Windows, `--server-bin <llama-server.exe>` do build `win-cpu-x64` da mesma versão do lock, e
+  `--threads` com os núcleos físicos. `--models id1,id2` avalia só esses. Sempre na CPU, nunca na GPU (D183). Testes
+  sem rede: `FakeEnvironment` em `tests/test_evaluate_models.py`.
 - Versões só do `docs/setup/versoes.md` §6 do repositório do app.
 
 ## Não fazer

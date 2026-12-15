@@ -23,6 +23,7 @@
       "promptProfile": "chatml-no-think",
       "status": "active",
       "addedAt": "2026-11-24",
+      "accuracy": { "percent": 90, "evalVersion": 1, "evaluatedAt": "2026-12-15" },
       "notes": "Desativar modo thinking."
     }
   ]

@@ -1,7 +1,8 @@
 # Check obrigatório na proteção da main (o nome do job é o nome do check). Roda em todo PR, sem filtro
 # de caminhos: com filtro, um PR só de documentação ficaria esperando um check que nunca roda.
 # Além dos testes, revalida o catálogo atual: schema, lista fixa de licenças e HEAD dos downloadUrl
-# (update_catalog.py --validate-only; R1-S2-03, §6.6).
+# (update_catalog.py --validate-only; R1-S2-03, §6.6) e confere que nenhuma nota (accuracy) é de um pacote de
+# avaliação mais novo que o eval/eval-bundle.json (R1-S2-09 §5).
 name: validate-catalog
 on:
   pull_request:
@@ -17,3 +18,4 @@ jobs:
       - run: pip install -r scripts/requirements.txt
       - run: pytest -q
       - run: python scripts/update_catalog.py --validate-only --filters filters/hf-filters.json --catalog catalog/models.json --diff-out /tmp/diff.md
+      - run: python scripts/evaluate_models.py --check --catalog catalog/models.json --bundle eval/eval-bundle.json
