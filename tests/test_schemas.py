@@ -117,6 +117,36 @@ def test_optional_fields_languages_and_deprecated_at(example):
     MODELS.validate(example)
 
 
+@pytest.mark.parametrize("accuracy", ["absent", None, {"percent": 0, "evalVersion": 1, "evaluatedAt": "2026-12-15"},
+                                      {"percent": 100, "evalVersion": 3, "evaluatedAt": "2027-01-04"}])
+def test_accuracy_is_optional_nullable_and_valid(example, accuracy):
+    """Taxa de acerto (R1-S2-09 §3, D165): opcional, como `languages`, para não mudar `schemaVersion`."""
+    model = example["models"][0]
+    if accuracy == "absent":
+        del model["accuracy"]
+    else:
+        model["accuracy"] = accuracy
+    MODELS.validate(example)
+
+
+@pytest.mark.parametrize(
+    "accuracy",
+    [
+        {"percent": 101, "evalVersion": 1, "evaluatedAt": "2026-12-15"},
+        {"percent": -1, "evalVersion": 1, "evaluatedAt": "2026-12-15"},
+        {"percent": 90.5, "evalVersion": 1, "evaluatedAt": "2026-12-15"},
+        {"percent": 90, "evalVersion": 0, "evaluatedAt": "2026-12-15"},
+        {"percent": 90, "evalVersion": 1, "evaluatedAt": "15/12/2026"},
+        {"percent": 90, "evalVersion": 1},
+        {"percent": 90, "evalVersion": 1, "evaluatedAt": "2026-12-15", "speed": 4.5},
+        90,
+    ],
+)
+def test_invalid_accuracy_fails(example, accuracy):
+    example["models"][0]["accuracy"] = accuracy
+    assert not MODELS.is_valid(example)
+
+
 @pytest.mark.parametrize(
     ("field", "value"),
     [

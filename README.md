@@ -13,7 +13,7 @@ Se o Pages falhar, o app usa uma cópia no jsDelivr; se as duas falharem, usa o 
 ## Como o catálogo é montado
 
 1. O PO define em `filters/hf-filters.json` o que buscar no Hugging Face: autores, downloads, tamanho, quantização, inclusões, exclusões e o modelo padrão de cada perfil de aparelho (`LOW`, `MID`, `HIGH`).
-2. Toda semana, um workflow roda `scripts/update_catalog.py`, gera um novo `catalog/models.json` e abre um PR com o resumo das mudanças.
+2. Toda semana, um workflow roda `scripts/update_catalog.py`, gera um novo `catalog/models.json`, calcula a taxa de acerto dos modelos novos com `scripts/evaluate_models.py` e abre um PR com o resumo das mudanças.
 3. O check `validate-catalog` valida o PR. O PO aceita (merge) ou rejeita (fecha). Um PR verde que ninguém revisou é aceito sozinho na semana seguinte, com e-mail ao PO.
 4. O merge na `main` publica o catálogo no Pages.
 
@@ -40,6 +40,9 @@ scripts/update_catalog.py       busca no Hugging Face e gera o catálogo (CLI)
 scripts/hf_source.py            acesso ao Hugging Face
 scripts/gguf_header.py          leitor do cabeçalho GGUF por HTTP Range
 scripts/catalog_merge.py        mescla, padrões, validação, saída e diff
+scripts/evaluate_models.py      taxa de acerto de cada modelo num llama-server oficial (CLI)
+eval/eval-bundle.json           pacote de avaliação exportado pelo app (prompts, GBNF e rótulos)
+eval/llama-server.lock          build oficial do llama-server: tag, URL e sha256
 scripts/requirements.txt        dependências com versões fixas
 scripts/ci/accept_previous_pr.py  aceite automático do PR da semana anterior
 tests/                          pytest
@@ -52,8 +55,8 @@ docs/GUIA-DO-PO.md              guia do PO
 
 | Workflow | Quando roda | O que faz |
 | :--- | :--- | :--- |
-| `update-catalog` | segunda 12:00 UTC e manual | aceita ou fecha o PR aberto há 6 dias ou mais (com e-mail ao PO) e abre o PR da semana; um PR mais novo fica esperando o PO (D150) |
-| `validate-catalog` | todo PR | testes e validação do `models.json` (schema, licenças e `HEAD` dos `downloadUrl`); check obrigatório da `main` |
+| `update-catalog` | segunda 12:00 UTC e manual | aceita ou fecha o PR aberto há 6 dias ou mais (com e-mail ao PO), calcula a taxa de acerto dos modelos pendentes (até 100 min) e abre o PR da semana; um PR mais novo fica esperando o PO (D150) |
+| `validate-catalog` | todo PR | testes e validação do `models.json` (schema, licenças, `HEAD` dos `downloadUrl` e `evalVersion` das notas); check obrigatório da `main` |
 | `publish-pages` | merge que muda `catalog/models.json`, e manual | publica `catalog/` no GitHub Pages |
 
 O workflow semanal usa o GitHub App `botoferta-catalog-bot`: PRs e merges feitos com o `GITHUB_TOKEN` não disparam os outros workflows. Variável do repositório: `CATALOG_APP_CLIENT_ID` (o Client ID do App, que não é segredo). Segredos: `CATALOG_APP_PRIVATE_KEY`, `HF_TOKEN` (opcional), `SMTP_SERVER`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` e `PO_EMAIL`.

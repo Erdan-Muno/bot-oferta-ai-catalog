@@ -39,7 +39,8 @@ def merge(old: list[dict[str, Any]], new: list[dict[str, Any]], today: date,
           reasons: dict[str, str] | None = None) -> MergeResult:
     """Mescla os modelos encontrados agora (`new`) com os do catálogo publicado (`old`).
 
-    - mesmo `id`: preserva `addedAt` (e `notes`, que o script não gera) e atualiza o resto;
+    - mesmo `id`: preserva `addedAt` (e `notes`, que o script não gera) e atualiza o resto; preserva `accuracy`
+      (R1-S2-09 §3, D166) só se o `sha256` não mudou: arquivo novo perde a nota;
     - `id` novo: `addedAt = today`, `status = active`;
     - `id` antigo ausente: `deprecated`, com `deprecatedAt = today` se ainda não estava;
     - depreciado há 90 dias ou mais: removido;
@@ -61,6 +62,8 @@ def merge(old: list[dict[str, Any]], new: list[dict[str, Any]], today: date,
             model["addedAt"] = previous["addedAt"]
             if model.get("notes") is None and previous.get("notes") is not None:
                 model["notes"] = previous["notes"]
+            if previous.get("accuracy") is not None and previous.get("sha256") == model.get("sha256"):
+                model["accuracy"] = previous["accuracy"]
             if previous.get("status") == "deprecated":
                 result.reactivated.append(model_id)
             for key in sorted(set(model) | set(previous)):

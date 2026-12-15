@@ -38,6 +38,16 @@
           "addedAt": { "type": "string", "format": "date" },
           "deprecatedAt": { "type": ["string","null"], "format": "date" },
           "languages": { "type": "array", "uniqueItems": true, "items": { "type": "string", "pattern": "^[a-z]{2}$" } },
+          "accuracy": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["percent", "evalVersion", "evaluatedAt"],
+            "properties": {
+              "percent": { "type": "integer", "minimum": 0, "maximum": 100 },
+              "evalVersion": { "type": "integer", "minimum": 1 },
+              "evaluatedAt": { "type": "string", "format": "date" }
+            }
+          },
           "notes": { "type": ["string","null"], "maxLength": 200 }
         }
       }
