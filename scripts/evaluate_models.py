@@ -2,7 +2,8 @@
 
     python scripts/evaluate_models.py --catalog catalog/models.json --bundle eval/eval-bundle.json \\
         --server-lock eval/llama-server.lock --budget-minutes 100 [--diff catalog-diff.md] [--force] \\
-        [--base-catalog <models.json publicado>] [--server-bin <llama-server local>]
+        [--base-catalog <models.json publicado>] [--server-bin <llama-server local>] [--models id1,id2] \\
+        [--threads N]
     python scripts/evaluate_models.py --check --catalog catalog/models.json --bundle eval/eval-bundle.json
 
 O texto avaliado vem pronto do `eval-bundle.json`, exportado pelo app: este script nunca monta prompt. Cada página
@@ -440,6 +441,10 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
                         help="models.json publicado, de onde sai a próxima catalogVersion (padrão: --catalog)")
     parser.add_argument("--server-bin", type=Path, help="llama-server local, no lugar do baixado pelo lock")
     parser.add_argument("--server-dir", type=Path, default=Path(".cache/llama-server"))
+    parser.add_argument("--models", type=lambda v: [m for m in v.split(",") if m],
+                        help="só estes ids (separados por vírgula), entre os que a seleção escolheria")
+    parser.add_argument("--threads", type=int, default=os.cpu_count() or 1,
+                        help="threads do llama-server (padrão: todas as da máquina)")
     parser.add_argument("--today", type=date.fromisoformat, help="data fixa (AAAA-MM-DD), para testes")
     args = parser.parse_args(argv)
     if not args.check and args.server_lock is None:
@@ -461,9 +466,14 @@ def run(args: argparse.Namespace, *, environment: Any, clock: Callable[[], float
     base = load_catalog(args.base_catalog) if args.base_catalog else catalog
     today = args.today or now().astimezone(timezone.utc).date()
     if environment is None:
-        environment = RunnerEnvironment(lock, args.server_dir, args.server_bin, os.cpu_count() or 1, log)
+        environment = RunnerEnvironment(lock, args.server_dir, args.server_bin, args.threads, log)
 
     selected = select_models(catalog["models"], bundle.eval_version, args.force)
+    if args.models is not None:
+        unknown = sorted(set(args.models) - {m["id"] for m in catalog["models"]})
+        if unknown:
+            raise EvalInputError(f"--models com ids fora do catálogo: {', '.join(unknown)}")
+        selected = [m for m in selected if m["id"] in args.models]
     report = Report(bundle.eval_version)
     changed = False
     start = clock()

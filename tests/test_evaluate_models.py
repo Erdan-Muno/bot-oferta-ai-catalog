@@ -278,6 +278,22 @@ def test_model_failure_keeps_the_previous_score_and_goes_on(files):
     assert "- m-a: sha256 diferente do catálogo" in paths["diff"].read_text(encoding="utf-8")
 
 
+def test_models_option_restricts_the_selection(files):
+    paths = files(catalog(catalog_model("m-a", "chatml-no-think", 1), catalog_model("m-b", "llama3", 2),
+                          catalog_model("m-c", "chatml-no-think", 3)))
+    env = FakeEnvironment({"m-a": PERFECT, "m-b": PERFECT, "m-c": PERFECT}, FakeClock())
+    assert run(paths, env, "--models", "m-c,m-a") == evaluate_models.EXIT_CHANGED
+    assert env.evaluated == ["m-a", "m-c"]
+    assert "accuracy" not in models_of(paths)["m-b"]
+
+
+def test_models_option_with_an_unknown_id_is_an_input_error(files):
+    paths = files(catalog(catalog_model("m-a", "chatml-no-think", 1)))
+    env = FakeEnvironment({"m-a": PERFECT}, FakeClock())
+    assert run(paths, env, "--models", "m-a,m-x") == evaluate_models.EXIT_ERROR
+    assert env.evaluated == []
+
+
 def test_lock_with_another_tag_is_an_input_error(files):
     paths = files(catalog(catalog_model("qwen", "chatml-no-think", 4)), lock_data=lock("v1.1.1"))
     before = paths["catalog"].read_text(encoding="utf-8")

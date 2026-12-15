@@ -40,7 +40,8 @@ e a spec de produto §6.1–§6.6. Elas prevalecem sobre este repositório.
   --diff-out catalog-diff.md`; códigos 0 (mudou), 3 (igual), 1 (erro). Testes sem rede: `FakeSource` em `tests/conftest.py`.
 - Taxa de acerto: `python scripts/evaluate_models.py --catalog catalog/models.json --bundle eval/eval-bundle.json
   --server-lock eval/llama-server.lock --budget-minutes 100 [--diff catalog-diff.md] [--force]`; códigos 0, 3 e 1
-  como acima. No Windows, `--server-bin <llama-server.exe>` do build `win-cpu-x64` da mesma versão do lock. Testes
+  como acima. No Windows, `--server-bin <llama-server.exe>` do build `win-cpu-x64` da mesma versão do lock, e
+  `--threads` com os núcleos físicos. `--models id1,id2` avalia só esses. Sempre na CPU, nunca na GPU (D183). Testes
   sem rede: `FakeEnvironment` em `tests/test_evaluate_models.py`.
 - Versões só do `docs/setup/versoes.md` §6 do repositório do app.
 
