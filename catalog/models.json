@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "2026.12.15-1",
-  "generatedAt": "2026-12-15T04:54:22Z",
+  "catalogVersion": "2026.12.15-2",
+  "generatedAt": "2026-12-15T05:31:49Z",
   "models": [
     {
       "id": "gemma3-1b-instruct-q4km",
@@ -104,6 +104,11 @@
       "promptProfile": "chatml",
       "status": "active",
       "addedAt": "2026-12-11",
+      "accuracy": {
+        "percent": 50,
+        "evalVersion": 1,
+        "evaluatedAt": "2026-12-15"
+      },
       "notes": null
     },
     {
