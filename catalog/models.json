@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "2026.12.11-1",
-  "generatedAt": "2026-12-11T20:59:26Z",
+  "catalogVersion": "2026.12.15-1",
+  "generatedAt": "2026-12-15T04:54:22Z",
   "models": [
     {
       "id": "gemma3-1b-instruct-q4km",
@@ -23,6 +23,11 @@
       "promptProfile": "gemma",
       "status": "active",
       "addedAt": "2026-12-11",
+      "accuracy": {
+        "percent": 48,
+        "evalVersion": 1,
+        "evaluatedAt": "2026-12-15"
+      },
       "notes": null
     },
     {
@@ -45,6 +50,11 @@
       "promptProfile": "llama3",
       "status": "active",
       "addedAt": "2026-12-11",
+      "accuracy": {
+        "percent": 54,
+        "evalVersion": 1,
+        "evaluatedAt": "2026-12-15"
+      },
       "notes": null
     },
     {
@@ -67,6 +77,11 @@
       "promptProfile": "llama3",
       "status": "active",
       "addedAt": "2026-12-11",
+      "accuracy": {
+        "percent": 86,
+        "evalVersion": 1,
+        "evaluatedAt": "2026-12-15"
+      },
       "notes": null
     },
     {
@@ -111,6 +126,11 @@
       "promptProfile": "chatml",
       "status": "active",
       "addedAt": "2026-12-11",
+      "accuracy": {
+        "percent": 56,
+        "evalVersion": 1,
+        "evaluatedAt": "2026-12-15"
+      },
       "notes": null
     },
     {
@@ -133,6 +153,11 @@
       "promptProfile": "chatml",
       "status": "active",
       "addedAt": "2026-12-11",
+      "accuracy": {
+        "percent": 90,
+        "evalVersion": 1,
+        "evaluatedAt": "2026-12-15"
+      },
       "notes": null
     },
     {
@@ -157,6 +182,11 @@
       "promptProfile": "chatml-no-think",
       "status": "active",
       "addedAt": "2026-12-11",
+      "accuracy": {
+        "percent": 74,
+        "evalVersion": 1,
+        "evaluatedAt": "2026-12-15"
+      },
       "notes": null
     },
     {
@@ -182,6 +212,11 @@
       "promptProfile": "chatml-no-think",
       "status": "active",
       "addedAt": "2026-12-11",
+      "accuracy": {
+        "percent": 94,
+        "evalVersion": 1,
+        "evaluatedAt": "2026-12-15"
+      },
       "notes": null
     },
     {
@@ -204,6 +239,11 @@
       "promptProfile": "chatml-no-think",
       "status": "active",
       "addedAt": "2026-12-11",
+      "accuracy": {
+        "percent": 98,
+        "evalVersion": 1,
+        "evaluatedAt": "2026-12-15"
+      },
       "notes": null
     }
   ]
