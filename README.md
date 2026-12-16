@@ -34,6 +34,8 @@ Só entram modelos com licença que **permite uso comercial**. A lista é fixa, 
 ```
 filters/hf-filters.json         filtros do PO (schema: schemas/hf-filters.schema.json)
 catalog/models.json             catálogo publicado (schema: schemas/models.schema.json)
+catalog/external-models.json    modelos externos publicados (schema: schemas/external-models.schema.json)
+filters/external-platforms.json plataformas e modelos externos, editado pelo PO
 schemas/                        JSON Schemas (Draft 2020-12)
 scripts/licenses.py             lista fixa de licenças comerciais
 scripts/update_catalog.py       busca no Hugging Face e gera o catálogo (CLI)
@@ -43,6 +45,9 @@ scripts/catalog_merge.py        mescla, padrões, validação, saída e diff
 scripts/evaluate_models.py      taxa de acerto de cada modelo num llama-server oficial (CLI)
 eval/eval-bundle.json           pacote de avaliação exportado pelo app (prompts, GBNF e rótulos)
 eval/llama-server.lock          build oficial do llama-server: tag, URL e sha256
+scripts/evaluate_external_models.py  modelos externos e a taxa de acerto deles, na própria plataforma (CLI)
+scripts/platforms/              adaptador de cada plataforma avaliável (groq.py)
+eval/external-eval-bundle.json  pacote de avaliação externo exportado pelo app (corpos das chamadas e rótulos)
 scripts/requirements.txt        dependências com versões fixas
 scripts/ci/accept_previous_pr.py  aceite automático do PR da semana anterior
 tests/                          pytest
@@ -55,11 +60,13 @@ docs/GUIA-DO-PO.md              guia do PO
 
 | Workflow | Quando roda | O que faz |
 | :--- | :--- | :--- |
-| `update-catalog` | segunda 12:00 UTC e manual | aceita ou fecha o PR aberto há 6 dias ou mais (com e-mail ao PO), calcula a taxa de acerto dos modelos pendentes (até 100 min) e abre o PR da semana; um PR mais novo fica esperando o PO (D150) |
-| `validate-catalog` | todo PR | testes e validação do `models.json` (schema, licenças, `HEAD` dos `downloadUrl` e `evalVersion` das notas); check obrigatório da `main` |
-| `publish-pages` | merge que muda `catalog/models.json`, e manual | publica `catalog/` no GitHub Pages |
+| `update-catalog` | segunda 12:00 UTC e manual | aceita ou fecha o PR aberto há 6 dias ou mais (com e-mail ao PO), calcula a taxa de acerto dos modelos pendentes e, com o tempo que sobrar dos 100 min, a dos modelos externos (`evaluate_external_models.py`), e abre o PR da semana; um PR mais novo fica esperando o PO (D150) |
+| `validate-catalog` | todo PR | testes e validação do `models.json` (schema, licenças, `HEAD` dos `downloadUrl` e `evalVersion` das notas) e do `external-models.json` (schemas, igual ao `external-platforms.json`, `evalVersion` das notas); check obrigatório da `main` |
+| `publish-pages` | merge que muda `catalog/models.json` ou `catalog/external-models.json`, e manual | publica `catalog/` no GitHub Pages |
 
 O workflow semanal usa o GitHub App `botoferta-catalog-bot`: PRs e merges feitos com o `GITHUB_TOKEN` não disparam os outros workflows. Variável do repositório: `CATALOG_APP_CLIENT_ID` (o Client ID do App, que não é segredo). Segredos: `CATALOG_APP_PRIVATE_KEY`, `HF_TOKEN` (opcional), `SMTP_SERVER`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` e `PO_EMAIL`.
+
+Modelos externos (R1-S2-12; opcionais, ver `docs/GUIA-DO-PO.md` §8): segredos `GROQ_API_KEY` e `USAGE_REPORT_TOKEN`; variáveis `EVAL_TIERS_GROQ`, `EXTERNAL_EVAL_MIN_USERS`, `EXTERNAL_EVAL_MIN_USERS_PERCENT` e `USAGE_REPORT_URL`. Sem a chave ou a variável de planos, os modelos externos são publicados sem nota.
 
 ## Rodar o script
 

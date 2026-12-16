@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": "2026.12.16-1",
+  "generatedAt": "2026-12-16T14:25:34Z",
+  "platforms": [
+    {
+      "id": "groq",
+      "displayName": "Groq",
+      "baseUrl": "https://api.groq.com/openai/v1"
+    }
+  ],
+  "models": [
+    {
+      "platform": "groq",
+      "id": "openai/gpt-oss-120b",
+      "displayName": "GPT-OSS 120B",
+      "tiers": [
+        "free",
+        "developer"
+      ],
+      "freeTier": true,
+      "status": "active",
+      "addedAt": "2026-12-16",
+      "activeUsers": null
+    },
+    {
+      "platform": "groq",
+      "id": "openai/gpt-oss-20b",
+      "displayName": "GPT-OSS 20B",
+      "tiers": [
+        "free",
+        "developer"
+      ],
+      "freeTier": true,
+      "status": "active",
+      "addedAt": "2026-12-16",
+      "activeUsers": null
+    }
+  ]
+}

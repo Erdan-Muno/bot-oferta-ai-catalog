@@ -258,6 +258,17 @@ def test_budget_exhausted_leaves_the_rest_for_the_next_run(files):
         encoding="utf-8")
 
 
+def test_used_minutes_are_written_rounded_up_for_the_external_budget(files, tmp_path):
+    paths = files(catalog(catalog_model("m-a", "chatml-no-think", 1), catalog_model("m-b", "chatml-no-think", 2)))
+    env = FakeEnvironment({"m-a": PERFECT, "m-b": PERFECT}, FakeClock(), minutes=20.5)
+    output = tmp_path / "github-output"
+    output.write_text("code=0\n", encoding="utf-8")
+
+    run(paths, env, "--used-minutes-out", str(output))
+
+    assert output.read_text(encoding="utf-8") == "code=0\nused_minutes=41\n"
+
+
 def test_profile_outside_the_bundle_stays_without_score(files):
     paths = files(catalog(catalog_model("qwen", "chatml-no-think", 4), catalog_model("gem", "gemma", 1)))
     env = FakeEnvironment({"qwen": PERFECT}, FakeClock())

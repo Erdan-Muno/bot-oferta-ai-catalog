@@ -98,7 +98,43 @@ Gerenciador de Modelos e na lista de modelos do VIP (ex.: *"Taxa de acerto: 90% 
   **Run workflow**), que avalia os modelos pendentes. O workflow só avalia quando não há PR da semana aberto há
   menos de 6 dias esperando a sua revisão (seção 4).
 
-## 8. Solução de problemas
+## 8. Modelos externos
+
+O catálogo também publica `catalog/external-models.json`: as plataformas de IA externa (o Groq, de início) e
+os modelos delas que o usuário pode conectar no app, com a taxa de acerto de cada um (D189). O app mostra a nota
+quando o usuário conecta um modelo avaliado (mesma URL base e mesmo id).
+
+- **Incluir uma plataforma ou um modelo:** edite `filters/external-platforms.json` e abra um PR. Cada plataforma
+  tem `id` (minúsculas, números e hífen), `displayName`, `baseUrl` (o endereço de conexão, em HTTPS, sem `/` no fim
+  e **sem nenhuma chave, usuário ou senha**) e a lista de `models`. Cada modelo tem o `id` exato da plataforma, o
+  `displayName` e os `tiers`: os planos em que ele está disponível, em minúsculas (`free`, `developer`…), copiados
+  da página de modelos da plataforma. O modelo com `free` aparece como do plano grátis. Tirar um modelo do arquivo
+  o tira do catálogo na execução seguinte.
+- **Avaliação:** só para plataformas que têm script em `scripts/platforms/` (hoje, o Groq). Para o Groq, crie no
+  repositório (**Settings** → **Secrets and variables** → **Actions**):
+  - o segredo `GROQ_API_KEY`, com a chave da **sua** conta. As chamadas da avaliação saem da sua conta: no plano
+    gratuito, gastam só o limite diário (cerca de 13 chamadas por modelo, uma vez a cada 28 dias);
+  - a variável `EVAL_TIERS_GROQ`, com os planos que a sua conta pode testar, separados por vírgula: `free` na conta
+    gratuita, `free,developer` na paga. Só são avaliados os modelos de um desses planos.
+
+  Sem o segredo ou a variável, os modelos são publicados sem nota, e o PR da semana explica o motivo.
+- **Quais modelos são avaliados:** os ativos sem nota, os de um pacote de avaliação anterior e os avaliados há mais
+  de 28 dias (o modelo da plataforma pode mudar sem trocar de nome). Primeiro os sem nota, depois os mais usados.
+  O tempo é o que sobra dos 100 minutos depois dos modelos locais; o que não couber fica para a semana seguinte.
+  Limite de uso da plataforma ou chave recusada param a avaliação dessa plataforma até a próxima execução.
+- **Limiar de usuários ativos (opcional):** quando o app passar a contar quantos aparelhos usam cada modelo
+  (R1-S5-09; variável `USAGE_REPORT_URL` e segredo `USAGE_REPORT_TOKEN`), você pode avaliar só os modelos mais
+  usados com uma destas variáveis:
+  - `EXTERNAL_EVAL_MIN_USERS`: número mínimo de aparelhos nos últimos 7 dias (ex.: `10`);
+  - `EXTERNAL_EVAL_MIN_USERS_PERCENT`: porcentagem mínima do total, de 0 a 100 (ex.: `5`).
+
+  Com as duas, vale a porcentagem. Sem nenhuma (ou com 0), todos são avaliados. Sem a contagem, todo modelo conta
+  como 0 usuário: com um limiar definido, nenhum é avaliado.
+- **No PR da semana:** a seção "Modelos externos" lista os adicionados, os removidos, os indisponíveis na
+  plataforma, as notas anteriores e novas (com o modo de saída usado), os usuários ativos e o que não foi avaliado,
+  com o motivo. A chave nunca aparece no PR nem nos arquivos.
+
+## 9. Solução de problemas
 
 - **Check vermelho no PR:** abra o check `validate-catalog` e leia a primeira linha de erro.
 - **Workflow semanal falhou:** veja a aba **Actions**. Causas comuns: perfil sem modelo padrão,

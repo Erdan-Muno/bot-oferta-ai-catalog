@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://erdan-muno.github.io/bot-oferta-ai-catalog/schemas/external-models.schema.json",
+  "type": "object",
+  "required": ["schemaVersion", "catalogVersion", "generatedAt", "platforms", "models"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "catalogVersion": { "type": "string", "pattern": "^\\d{4}\\.\\d{2}\\.\\d{2}-\\d+$" },
+    "generatedAt": { "type": "string", "format": "date-time" },
+    "platforms": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "displayName", "baseUrl"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "displayName": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "baseUrl": { "type": "string", "pattern": "^https://[^/@?#\\s]+(/[^?#\\s]*[^/?#\\s])?$" }
+        }
+      }
+    },
+    "models": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["platform", "id", "displayName", "tiers", "freeTier", "status", "addedAt", "activeUsers"],
+        "properties": {
+          "platform": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "id": { "type": "string", "minLength": 1, "maxLength": 200, "pattern": "^\\S+$" },
+          "displayName": { "type": "string", "minLength": 1, "maxLength": 40 },
+          "tiers": {
+            "type": "array", "minItems": 1, "uniqueItems": true,
+            "items": { "type": "string", "pattern": "^[a-z0-9-]+$" }
+          },
+          "freeTier": { "type": "boolean" },
+          "status": { "enum": ["active", "unavailable"] },
+          "addedAt": { "type": "string", "format": "date" },
+          "activeUsers": { "type": ["integer", "null"], "minimum": 0 },
+          "accuracy": {
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["percent", "evalVersion", "evaluatedAt", "outputMode"],
+            "properties": {
+              "percent": { "type": "integer", "minimum": 0, "maximum": 100 },
+              "evalVersion": { "type": "integer", "minimum": 1 },
+              "evaluatedAt": { "type": "string", "format": "date" },
+              "outputMode": { "enum": ["JSON_SCHEMA", "JSON_OBJECT", "PROMPT_ONLY"] }
+            }
+          }
+        }
+      }
+    }
+  }
+}

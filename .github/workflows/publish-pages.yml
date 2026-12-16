@@ -1,11 +1,12 @@
-# Publica catalog/ no GitHub Pages a cada mudança do models.json na main (R1-S2-03, §6.1).
-# O app lê https://<usuario-github>.github.io/bot-oferta-ai-catalog/models.json. O merge feito pelo
+# Publica catalog/ no GitHub Pages a cada mudança do models.json ou do external-models.json na main (R1-S2-03,
+# R1-S2-12, §6.1). O app lê https://<usuario-github>.github.io/bot-oferta-ai-catalog/models.json e o
+# external-models.json ao lado; o jsDelivr serve os mesmos arquivos do repositório (D137). O merge feito pelo
 # GitHub App dispara este workflow; um merge feito com o GITHUB_TOKEN não dispararia.
 name: publish-pages
 on:
   push:
     branches: [main]
-    paths: [catalog/models.json]
+    paths: [catalog/models.json, catalog/external-models.json]
   workflow_dispatch:
 permissions:
   contents: read
