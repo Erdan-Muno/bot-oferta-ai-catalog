@@ -7,7 +7,13 @@
       "baseUrl": "https://api.groq.com/openai/v1",
       "models": [
         { "id": "openai/gpt-oss-20b", "displayName": "GPT-OSS 20B", "tiers": ["free", "developer"] },
-        { "id": "openai/gpt-oss-120b", "displayName": "GPT-OSS 120B", "tiers": ["free", "developer"] }
+        { "id": "openai/gpt-oss-120b", "displayName": "GPT-OSS 120B", "tiers": ["free", "developer"] },
+        { "id": "openai/gpt-oss-safeguard-20b", "displayName": "GPT-OSS Safeguard 20B", "tiers": ["free", "developer"] },
+        { "id": "qwen/qwen3.8-27b", "displayName": "Qwen3.8 27B", "tiers": ["free", "developer"] },
+        { "id": "llama-3.1-8b-instant", "displayName": "Llama 3.1 8B", "tiers": ["enterprise"] },
+        { "id": "llama-3.3-70b-versatile", "displayName": "Llama 3.3 70B", "tiers": ["enterprise"] },
+        { "id": "meta-models/muse-spark-open", "displayName": "Muse Spark Open", "tiers": ["enterprise"] },
+        { "id": "minimaxai/minimax-m2.7", "displayName": "MiniMax M2.7", "tiers": ["enterprise"] }
       ]
     }
   ]
