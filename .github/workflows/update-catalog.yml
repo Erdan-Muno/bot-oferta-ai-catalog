@@ -2,8 +2,9 @@
 # Passo 1: aceita (merge) ou fecha o PR da semana anterior e avisa o PO por e-mail. Só PR aberto há 6 dias
 #          ou mais é decidido (D150); um mais novo fica esperando o PO, e o passo 2 não roda.
 # Passo 2: roda o script sobre a main atualizada e depois a taxa de acerto (evaluate_models.py, R1-S2-09) dos
-#          modelos sem nota ou com nota de um pacote antigo, num orçamento de 100 min; se o catálogo ou as notas
-#          mudaram, abre o PR da semana.
+#          modelos sem nota ou com nota de um pacote antigo, num orçamento de 100 min, e, com o tempo que sobrar,
+#          os modelos externos (evaluate_external_models.py, R1-S2-12); se o catálogo, as notas ou os modelos
+#          externos mudaram, abre o PR da semana.
 # Tudo que escreve no repositório usa o token do GitHub App (DI11): PRs abertos e merges feitos com o
 # GITHUB_TOKEN não disparam outros workflows, e o check obrigatório validate-catalog nunca rodaria.
 name: update-catalog
@@ -77,9 +78,34 @@ jobs:
           git show HEAD:catalog/models.json > "$RUNNER_TEMP/published.json"
           python scripts/evaluate_models.py --catalog catalog/models.json --bundle eval/eval-bundle.json \
             --server-lock eval/llama-server.lock --budget-minutes 100 --diff catalog-diff.md \
-            --base-catalog "$RUNNER_TEMP/published.json"
+            --base-catalog "$RUNNER_TEMP/published.json" --used-minutes-out "$GITHUB_OUTPUT"
           echo "code=$?" >> "$GITHUB_OUTPUT"
-      - if: steps.run.outputs.code == '0' || steps.eval.outputs.code == '0'
+
+      # Modelos externos (D189, D191): com o que sobrou dos 100 min. Sem a chave ou a variável de planos de uma
+      # plataforma, ela é publicada sem nota, com o motivo no catalog-diff.md.
+      - id: external
+        if: steps.run.outputs.code == '0' || steps.run.outputs.code == '3'
+        env:
+          USED_MINUTES: ${{ steps.eval.outputs.used_minutes }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          EVAL_TIERS_GROQ: ${{ vars.EVAL_TIERS_GROQ }}
+          EXTERNAL_EVAL_MIN_USERS: ${{ vars.EXTERNAL_EVAL_MIN_USERS }}
+          EXTERNAL_EVAL_MIN_USERS_PERCENT: ${{ vars.EXTERNAL_EVAL_MIN_USERS_PERCENT }}
+          USAGE_REPORT_URL: ${{ vars.USAGE_REPORT_URL }}
+          USAGE_REPORT_TOKEN: ${{ secrets.USAGE_REPORT_TOKEN }}
+        run: |
+          set +e
+          REMAINING=$(( 100 - ${USED_MINUTES:-100} ))
+          if [ "$REMAINING" -lt 0 ]; then REMAINING=0; fi
+          BASE=()
+          if git show HEAD:catalog/external-models.json > "$RUNNER_TEMP/external-published.json" 2>/dev/null; then
+            BASE=(--base-catalog "$RUNNER_TEMP/external-published.json")
+          fi
+          python scripts/evaluate_external_models.py --platforms filters/external-platforms.json \
+            --catalog catalog/external-models.json --bundle eval/external-eval-bundle.json \
+            --budget-minutes "$REMAINING" --diff catalog-diff.md "${BASE[@]}"
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+      - if: steps.run.outputs.code == '0' || steps.eval.outputs.code == '0' || steps.external.outputs.code == '0'
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
@@ -91,13 +117,15 @@ jobs:
           git config user.name "${APP_SLUG}[bot]"
           git config user.email "${BOT_ID}+${APP_SLUG}[bot]@users.noreply.github.com"
           git switch -c "$BRANCH"
-          git add catalog/models.json
+          git add catalog/models.json catalog/external-models.json
           git commit -m "Catálogo $DATE"
           git push origin "$BRANCH"
           gh pr create --base main --head "$BRANCH" --title "Catálogo $DATE" \
             --label catalog-update --body-file catalog-diff.md
       # Erro de entrada na avaliação (pacote, lock ou catálogo): o PR do update_catalog.py já saiu; o job fica vermelho.
       - if: steps.eval.conclusion == 'success' && steps.eval.outputs.code != '0' && steps.eval.outputs.code != '3'
+        run: exit 1
+      - if: steps.external.conclusion == 'success' && steps.external.outputs.code != '0' && steps.external.outputs.code != '3'
         run: exit 1
       - if: steps.mail.outcome == 'failure'
         run: |

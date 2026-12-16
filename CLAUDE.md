@@ -10,6 +10,12 @@ e a spec de produto §6.1–§6.6. Elas prevalecem sobre este repositório.
 - `scripts/evaluate_models.py` (R1-S2-09) calcula a taxa de acerto (`accuracy`) de cada modelo com um
   `llama-server` oficial na CPU. O texto avaliado vem pronto do `eval/eval-bundle.json`, exportado pelo app:
   **nunca monte prompt em Python**. Pacote novo só por PR com a cópia do app (`EvalBundleTest`).
+- `scripts/evaluate_external_models.py` (R1-S2-12) gera `catalog/external-models.json` a partir do
+  `filters/external-platforms.json` (editado pelo PO) e avalia os modelos externos na própria plataforma, com a
+  chave do PO (`<ID>_API_KEY`) e os planos testáveis (`EVAL_TIERS_<ID>`). Os corpos vêm prontos do
+  `eval/external-eval-bundle.json`, exportado pelo app (`ExternalEvalBundleTest`): **nunca monte prompt nem schema**;
+  o script só acrescenta o `model`. A chave só vai no `Authorization`, nunca em log, diff ou arquivo.
+- `scripts/platforms/<id>.py`: `list_models(client)` e `rate_limit_wait(response)` de cada plataforma avaliável.
 - `scripts/ci/accept_previous_pr.py` aceita (merge) ou fecha o PR da semana anterior e monta o e-mail
   ao PO; todo acesso ao GitHub passa pelo `gh`, trocado por um falso nos testes.
 - Escritas no repositório pelos workflows usam o token do GitHub App, nunca o `GITHUB_TOKEN`.
@@ -43,10 +49,15 @@ e a spec de produto §6.1–§6.6. Elas prevalecem sobre este repositório.
   como acima. No Windows, `--server-bin <llama-server.exe>` do build `win-cpu-x64` da mesma versão do lock, e
   `--threads` com os núcleos físicos. `--models id1,id2` avalia só esses. Sempre na CPU, nunca na GPU (D183). Testes
   sem rede: `FakeEnvironment` em `tests/test_evaluate_models.py`.
+- Modelos externos: `python scripts/evaluate_external_models.py --platforms filters/external-platforms.json
+  --catalog catalog/external-models.json --bundle eval/external-eval-bundle.json --budget-minutes <N>
+  [--base-catalog <publicado>] [--diff catalog-diff.md] [--force] [--check]`; códigos 0, 3 e 1. Testes sem rede:
+  `FakePlatform` em `tests/test_evaluate_external_models.py`.
 - Versões só do `docs/setup/versoes.md` §6 do repositório do app.
 
 ## Não fazer
 - Merge de PR, push direto na `main`, `git push --force`, `--no-verify`.
-- Ler, imprimir ou gravar segredos (`CATALOG_APP_PRIVATE_KEY`, `SMTP_*`, `HF_TOKEN`).
-- Editar `catalog/models.json` à mão: ele sai do script.
+- Ler, imprimir ou gravar segredos (`CATALOG_APP_PRIVATE_KEY`, `SMTP_*`, `HF_TOKEN`, `GROQ_API_KEY`,
+  `USAGE_REPORT_TOKEN`).
+- Editar `catalog/models.json` ou `catalog/external-models.json` à mão: eles saem dos scripts.
 - Mudar a lista de licenças, os padrões de tier ou os filtros por conta própria: são decisões do PO.

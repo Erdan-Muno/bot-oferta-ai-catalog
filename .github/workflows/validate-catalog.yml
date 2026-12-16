@@ -2,7 +2,9 @@
 # de caminhos: com filtro, um PR só de documentação ficaria esperando um check que nunca roda.
 # Além dos testes, revalida o catálogo atual: schema, lista fixa de licenças e HEAD dos downloadUrl
 # (update_catalog.py --validate-only; R1-S2-03, §6.6) e confere que nenhuma nota (accuracy) é de um pacote de
-# avaliação mais novo que o eval/eval-bundle.json (R1-S2-09 §5).
+# avaliação mais novo que o eval/eval-bundle.json (R1-S2-09 §5). Nos modelos externos (R1-S2-12 §4): os dois
+# schemas, as plataformas e os modelos iguais aos do filters/external-platforms.json e nenhuma nota de um pacote
+# externo mais novo que o eval/external-eval-bundle.json.
 name: validate-catalog
 on:
   pull_request:
@@ -19,3 +21,6 @@ jobs:
       - run: pytest -q
       - run: python scripts/update_catalog.py --validate-only --filters filters/hf-filters.json --catalog catalog/models.json --diff-out /tmp/diff.md
       - run: python scripts/evaluate_models.py --check --catalog catalog/models.json --bundle eval/eval-bundle.json
+      - run: >-
+          python scripts/evaluate_external_models.py --check --platforms filters/external-platforms.json
+          --catalog catalog/external-models.json --bundle eval/external-eval-bundle.json

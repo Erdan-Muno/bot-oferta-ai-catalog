@@ -3,7 +3,7 @@
     python scripts/evaluate_models.py --catalog catalog/models.json --bundle eval/eval-bundle.json \\
         --server-lock eval/llama-server.lock --budget-minutes 100 [--diff catalog-diff.md] [--force] \\
         [--base-catalog <models.json publicado>] [--server-bin <llama-server local>] [--models id1,id2] \\
-        [--threads N]
+        [--threads N] [--used-minutes-out <arquivo>]
     python scripts/evaluate_models.py --check --catalog catalog/models.json --bundle eval/eval-bundle.json
 
 O texto avaliado vem pronto do `eval-bundle.json`, exportado pelo app: este script nunca monta prompt. Cada página
@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import socket
 import subprocess
@@ -446,6 +447,9 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--threads", type=int, default=os.cpu_count() or 1,
                         help="threads do llama-server (padrão: todas as da máquina)")
     parser.add_argument("--today", type=date.fromisoformat, help="data fixa (AAAA-MM-DD), para testes")
+    parser.add_argument("--used-minutes-out", type=Path,
+                        help="acrescenta used_minutes=<N> a este arquivo (o GITHUB_OUTPUT), para o orçamento dos "
+                             "modelos externos (R1-S2-12 §5)")
     args = parser.parse_args(argv)
     if not args.check and args.server_lock is None:
         parser.error("--server-lock é obrigatório fora do --check")
@@ -533,13 +537,20 @@ def main(argv: list[str] | None = None, *, environment: Any = None, clock: Calla
         args = parse_args(argv)
     except SystemExit as error:  # argumento inválido também é código 1; --help continua 0
         return EXIT_CHANGED if error.code == 0 else EXIT_ERROR
+    start = clock()
+    code = EXIT_ERROR
     try:
-        return run(args, environment=environment, clock=clock, now=now, log=log)
+        code = run(args, environment=environment, clock=clock, now=now, log=log)
     except EvalInputError as error:
         log.error("entrada", str(error))
     except Exception as error:  # noqa: BLE001 - qualquer outra exceção é código 1, sem escrever o catálogo
         log.error("execução", f"{type(error).__name__}: {error}")
-    return EXIT_ERROR
+    if args.used_minutes_out is not None:
+        # Minutos inteiros, arredondados para cima: o que sobra dos 100 nunca passa do orçamento.
+        used = math.ceil(max(0.0, clock() - start) / 60)
+        with args.used_minutes_out.open("a", encoding="utf-8", newline="\n") as out:
+            out.write(f"used_minutes={used}\n")
+    return code
 
 
 if __name__ == "__main__":
