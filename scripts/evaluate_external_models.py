@@ -63,6 +63,9 @@ DAILY_REMAINING = "x-ratelimit-remaining-requests"
 THINK = re.compile(r"^\s*<think>.*?</think>\s*", re.DOTALL)
 # Os mesmos textos do app (`OpenAiCompatibleSession.CONTEXT`): um 400 com eles é estouro de contexto.
 CONTEXT_HINTS = ("context_length_exceeded", "maximum context", "context length")
+# Os mesmos textos do app (`RemoteErrors.REJECTED_OUTPUT`; D209): um 400 com eles é a resposta que a própria plataforma
+# conferiu com o schema e recusou (Groq: `json_validate_failed`). Vale como resposta inválida, não como erro do modelo.
+REJECTED_OUTPUT_HINTS = ("json_validate_failed", "does not match the expected schema")
 # Menor timeout de uma chamada quando o orçamento está acabando.
 MIN_REQUEST_TIMEOUT_S = 5
 
@@ -425,6 +428,11 @@ class UnsupportedOrFailed(Exception):
         self.detail = detail
 
     @property
+    def rejected_output(self) -> bool:
+        """400 da resposta que a plataforma gerou e recusou no schema (D209): conta como resposta inválida."""
+        return self.code == 400 and any(h in self.detail.lower() for h in REJECTED_OUTPUT_HINTS)
+
+    @property
     def unsupported_format(self) -> bool:
         """422, ou 400 que não é de contexto: o servidor não aceita esse `response_format` (como o app)."""
         return self.code == 422 or (self.code == 400 and not any(h in self.detail.lower() for h in CONTEXT_HINTS))
@@ -468,7 +476,9 @@ def evaluate_model(client: PlatformClient, bundle: ExternalBundle, model: str) -
         try:
             content = client.complete(page.requests[mode], model)
         except UnsupportedOrFailed as error:
-            raise _model_failure(error) from error
+            if not error.rejected_output:
+                raise _model_failure(error) from error
+            content = ""  # a plataforma recusou a própria resposta: a página conta como inválida, como no app
         hits, valid = score_content(content, page)
         correct += hits
         total += len(page.expected)

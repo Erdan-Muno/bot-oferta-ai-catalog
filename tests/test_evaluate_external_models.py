@@ -343,6 +343,19 @@ def test_call_timeout_never_goes_past_the_budget(files):
     assert http.timeouts == [60, 35, 10]  # o que resta do orçamento de 60 s antes de cada chamada
 
 
+def test_a_page_the_platform_rejected_counts_as_invalid_and_the_model_goes_on(files):
+    # Groq (2026-12-16): resposta vazia ou fora do `pattern` volta como 400 `json_validate_failed` (D209).
+    def responder(model: str, mode: str, body: dict) -> FakeResponse:
+        if body["messages"][1]["content"] == "page-1":
+            return FakeResponse(400, text='{"error":{"message":"Failed to validate JSON.","code":"json_validate_failed"}}')
+        return perfect(model, mode, body)
+
+    run(files, FakePlatform(responder, listed=["m-a", "m-b"]))
+
+    assert models_of(files)["groq/m-a"]["accuracy"]["percent"] == 50
+    assert "| groq/m-a | — → 50% | JSON_SCHEMA | 1 de 2 |" in diff_of(files)
+
+
 def test_invalid_answers_lower_the_score(files):
     def responder(model: str, mode: str, body: dict) -> FakeResponse:
         if body["messages"][1]["content"] == "page-1":
