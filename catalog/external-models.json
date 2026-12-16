@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "2026.12.16-1",
-  "generatedAt": "2026-12-16T14:25:34Z",
+  "catalogVersion": "2026.12.16-2",
+  "generatedAt": "2026-12-16T15:34:20Z",
   "platforms": [
     {
       "id": "groq",
@@ -10,6 +10,54 @@
     }
   ],
   "models": [
+    {
+      "platform": "groq",
+      "id": "llama-3.1-8b-instant",
+      "displayName": "Llama 3.1 8B",
+      "tiers": [
+        "enterprise"
+      ],
+      "freeTier": false,
+      "status": "active",
+      "addedAt": "2026-12-16",
+      "activeUsers": null
+    },
+    {
+      "platform": "groq",
+      "id": "llama-3.3-70b-versatile",
+      "displayName": "Llama 3.3 70B",
+      "tiers": [
+        "enterprise"
+      ],
+      "freeTier": false,
+      "status": "active",
+      "addedAt": "2026-12-16",
+      "activeUsers": null
+    },
+    {
+      "platform": "groq",
+      "id": "meta-models/muse-spark-open",
+      "displayName": "Muse Spark Open",
+      "tiers": [
+        "enterprise"
+      ],
+      "freeTier": false,
+      "status": "active",
+      "addedAt": "2026-12-16",
+      "activeUsers": null
+    },
+    {
+      "platform": "groq",
+      "id": "minimaxai/minimax-m2.7",
+      "displayName": "MiniMax M2.7",
+      "tiers": [
+        "enterprise"
+      ],
+      "freeTier": false,
+      "status": "active",
+      "addedAt": "2026-12-16",
+      "activeUsers": null
+    },
     {
       "platform": "groq",
       "id": "openai/gpt-oss-120b",
@@ -27,6 +75,32 @@
       "platform": "groq",
       "id": "openai/gpt-oss-20b",
       "displayName": "GPT-OSS 20B",
+      "tiers": [
+        "free",
+        "developer"
+      ],
+      "freeTier": true,
+      "status": "active",
+      "addedAt": "2026-12-16",
+      "activeUsers": null
+    },
+    {
+      "platform": "groq",
+      "id": "openai/gpt-oss-safeguard-20b",
+      "displayName": "GPT-OSS Safeguard 20B",
+      "tiers": [
+        "free",
+        "developer"
+      ],
+      "freeTier": true,
+      "status": "active",
+      "addedAt": "2026-12-16",
+      "activeUsers": null
+    },
+    {
+      "platform": "groq",
+      "id": "qwen/qwen3.8-27b",
+      "displayName": "Qwen3.8 27B",
       "tiers": [
         "free",
         "developer"
