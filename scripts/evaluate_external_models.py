@@ -7,8 +7,8 @@
         --catalog catalog/external-models.json --bundle eval/external-eval-bundle.json
 
 O que vai para a plataforma vem pronto do `external-eval-bundle.json`, exportado pelo app: este script nunca monta
-prompt nem schema; só acrescenta o `model` (e troca `max_tokens` por `max_completion_tokens` quando o servidor pede,
-como o app). A chave do PO só vai no cabeçalho `Authorization`: nunca em log, no `catalog-diff.md` nem em arquivo.
+prompt nem schema; só acrescenta o `model` (e troca `max_tokens` por `max_completion_tokens`, ou tira o
+`reasoning_effort` (D210), quando o servidor recusa o campo, como o app). A chave do PO só vai no cabeçalho `Authorization`: nunca em log, no `catalog-diff.md` nem em arquivo.
 
 Ambiente (segredos e variáveis do repositório):
 - `<ID>_API_KEY` (segredo, ex.: `GROQ_API_KEY`) e `EVAL_TIERS_<ID>` (variável, ex.: `free` ou `free,developer`);
@@ -66,6 +66,9 @@ CONTEXT_HINTS = ("context_length_exceeded", "maximum context", "context length")
 # Os mesmos textos do app (`RemoteErrors.REJECTED_OUTPUT`; D209): um 400 com eles é a resposta que a própria plataforma
 # conferiu com o schema e recusou (Groq: `json_validate_failed`). Vale como resposta inválida, não como erro do modelo.
 REJECTED_OUTPUT_HINTS = ("json_validate_failed", "does not match the expected schema")
+
+# Campo do esforço de raciocínio que o pacote manda (D210); quem não o conhece o recusa com um 400 que o cita.
+REASONING_EFFORT = "reasoning_effort"
 # Menor timeout de uma chamada quando o orçamento está acabando.
 MIN_REQUEST_TIMEOUT_S = 5
 
@@ -333,6 +336,8 @@ class PlatformClient:
         self.daily_exhausted = False
         # Modelos em que o servidor pediu `max_completion_tokens`: a troca vale para as chamadas seguintes (como o app).
         self.max_completion_models: set[str] = set()
+        # Modelos que recusaram `reasoning_effort` (D210): as chamadas seguintes saem sem ele (como a sessão do app).
+        self.no_reasoning_effort_models: set[str] = set()
         # Instante (no relógio do script) em que o orçamento acaba; nenhuma chamada passa dele.
         self.deadline: float | None = None
         self.clock: Callable[[], float] = time.monotonic
@@ -349,12 +354,18 @@ class PlatformClient:
         current = {"model": model, **body}
         if model in self.max_completion_models:
             current = _renamed(current)
+        if model in self.no_reasoning_effort_models:
+            current.pop(REASONING_EFFORT, None)
         while True:
             response = self._send("post", "/chat/completions", current)
             if response.status_code == 400 and model not in self.max_completion_models and "max_tokens" in current \
                     and "max_tokens" in _text(response):
                 self.max_completion_models.add(model)
                 current = _renamed(current)
+                continue
+            if response.status_code == 400 and REASONING_EFFORT in current and REASONING_EFFORT in _text(response):
+                self.no_reasoning_effort_models.add(model)
+                current = {k: v for k, v in current.items() if k != REASONING_EFFORT}
                 continue
             if response.status_code != 200:
                 raise UnsupportedOrFailed(response.status_code, _text(response))
