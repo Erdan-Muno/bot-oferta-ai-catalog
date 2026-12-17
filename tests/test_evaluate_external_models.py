@@ -39,7 +39,7 @@ EXPECTED = [[True, False], [False, True]]
 def bodies(user: str, schema: dict) -> dict:
     """Os três corpos de um pedido, como o app exporta (aqui, sintéticos)."""
     messages = [{"role": "system", "content": "sistema"}, {"role": "user", "content": user}]
-    base = {"temperature": 0, "max_tokens": 100, "stream": False}
+    base = {"temperature": 0, "max_tokens": 100, "reasoning_effort": "low", "stream": False}
     return {
         "JSON_SCHEMA": {**base, "messages": messages, "response_format": {
             "type": "json_schema", "json_schema": {"name": "botoferta_output", "strict": True, "schema": schema}}},
@@ -319,6 +319,28 @@ def test_the_max_completion_tokens_switch_is_kept_for_the_rest_of_the_model(file
     run(files, FakePlatform(responder, listed=["m-a", "m-b"]))
 
     assert refused == ["m-a", "m-b"]  # uma recusa por modelo, como o app guarda a troca
+
+
+def test_reasoning_effort_is_dropped_once_per_model_when_the_server_refuses_it(files):
+    refused: list[str] = []
+
+    def responder(model: str, mode: str, body: dict) -> FakeResponse:
+        if "reasoning_effort" in body:
+            refused.append(model)
+            return FakeResponse(400, text="Unsupported parameter: 'reasoning_effort' is not supported with this model.")
+        return perfect(model, mode, body)
+
+    run(files, FakePlatform(responder, listed=["m-a", "m-b"]))
+
+    assert refused == ["m-a", "m-b"]  # D210: uma recusa por modelo, como a sessão do app
+    assert models_of(files)["groq/m-a"]["accuracy"]["percent"] == 100
+
+
+def test_the_published_bundle_asks_for_low_reasoning_effort():
+    loaded = json.loads((ROOT / "eval/external-eval-bundle.json").read_text(encoding="utf-8"))
+    requests = [page["requests"] for page in loaded["pages"]] + [loaded["probe"]]
+    assert loaded["evalVersion"] == 3
+    assert all(body["reasoning_effort"] == "low" for modes in requests for body in modes.values())
 
 
 def test_budget_ending_in_the_middle_of_a_model_keeps_the_previous_score(files):
