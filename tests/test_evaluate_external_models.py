@@ -551,6 +551,11 @@ def test_active_users_come_from_the_usage_report(files):
     ({"EXTERNAL_EVAL_MIN_USERS_PERCENT": "20"}, {"m-a"}),
     ({"EXTERNAL_EVAL_MIN_USERS": "1", "EXTERNAL_EVAL_MIN_USERS_PERCENT": "50"}, set()),
     ({"EXTERNAL_EVAL_MIN_USERS": "0"}, {"m-a", "m-b"}),
+    # 0 desliga a variável, como se ela não existisse (D235).
+    ({"EXTERNAL_EVAL_MIN_USERS_PERCENT": "0"}, {"m-a", "m-b"}),
+    ({"EXTERNAL_EVAL_MIN_USERS": "0", "EXTERNAL_EVAL_MIN_USERS_PERCENT": "0"}, {"m-a", "m-b"}),
+    ({"EXTERNAL_EVAL_MIN_USERS": "10", "EXTERNAL_EVAL_MIN_USERS_PERCENT": "0"}, {"m-a"}),
+    ({"EXTERNAL_EVAL_MIN_USERS": "0", "EXTERNAL_EVAL_MIN_USERS_PERCENT": "20"}, {"m-a"}),
 ])
 def test_user_threshold_by_number_or_percent_the_percent_wins(files, extra, evaluated):
     http = FakePlatform(listed=["m-a", "m-b"], usage=usage(m_a=30, m_b=6))
@@ -569,7 +574,33 @@ def test_without_the_usage_report_active_users_count_as_zero(files):
     assert "contagem de usuários não configurada" in diff_of(files)
 
 
-@pytest.mark.parametrize("extra", [{"EXTERNAL_EVAL_MIN_USERS_PERCENT": "120"}, {"EXTERNAL_EVAL_MIN_USERS": "dez"}])
+@pytest.mark.parametrize("percent, minimum, users, total, eligible", [
+    (None, None, 0, None, True),
+    ("0", "0", 0, None, True),
+    ("10", None, 10, 100, True),
+    ("10", "0", 9, 100, False),
+    ("0", "5", 5, 100, True),
+    ("0", "5", 4, 100, False),
+    (None, "5", 5, None, True),
+    ("50", "1", 60, 100, True),
+    ("50", "1", 40, 100, False),
+    # Porcentagem ativa sem a contagem total: nenhum passa, como antes.
+    ("10", "0", 30, None, False),
+])
+def test_meets_user_threshold_table(percent, minimum, users, total, eligible):
+    env = {k: v for k, v in {"EXTERNAL_EVAL_MIN_USERS_PERCENT": percent,
+                             "EXTERNAL_EVAL_MIN_USERS": minimum}.items() if v is not None}
+
+    assert ext.meets_user_threshold({"activeUsers": users}, total, env) is eligible
+
+
+def test_null_active_users_count_as_zero():
+    assert not ext.meets_user_threshold({"activeUsers": None}, 100, {"EXTERNAL_EVAL_MIN_USERS": "1"})
+
+
+@pytest.mark.parametrize("extra", [{"EXTERNAL_EVAL_MIN_USERS_PERCENT": "120"}, {"EXTERNAL_EVAL_MIN_USERS": "dez"},
+                                   {"EXTERNAL_EVAL_MIN_USERS": "-1"}, {"EXTERNAL_EVAL_MIN_USERS_PERCENT": "-5"},
+                                   {"EXTERNAL_EVAL_MIN_USERS_PERCENT": "0", "EXTERNAL_EVAL_MIN_USERS": "dez"}])
 def test_invalid_threshold_is_an_input_error_even_without_candidates(files, extra):
     assert run(files, FakePlatform(listed=["m-a"]), env=extra) == ext.EXIT_ERROR
     assert not files["external-models.json"].exists()
