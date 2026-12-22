@@ -128,8 +128,9 @@ quando o usuário conecta um modelo avaliado (mesma URL base e mesmo id).
   - `EXTERNAL_EVAL_MIN_USERS`: número mínimo de aparelhos nos últimos 7 dias (ex.: `10`);
   - `EXTERNAL_EVAL_MIN_USERS_PERCENT`: porcentagem mínima do total, de 0 a 100 (ex.: `5`).
 
-  Com as duas, vale a porcentagem. Sem nenhuma (ou com 0), todos são avaliados. Sem a contagem, todo modelo conta
-  como 0 usuário: com um limiar definido, nenhum é avaliado.
+  Com as duas, vale a porcentagem. 0 desliga a variável: pode deixá-la salva com 0 para lembrar que ela existe. Com
+  só uma acima de 0, vale ela; com as duas em 0 (ou sem nenhuma), todos são avaliados (D235). Sem a contagem, todo
+  modelo conta como 0 usuário: com um limiar acima de 0, nenhum é avaliado.
 - **No PR da semana:** a seção "Modelos externos" lista os adicionados, os removidos, os indisponíveis na
   plataforma, as notas anteriores e novas (com o modo de saída usado), os usuários ativos e o que não foi avaliado,
   com o motivo. A chave nunca aparece no PR nem nos arquivos.

@@ -1,4 +1,4 @@
-"""Modelos externos do catálogo e a taxa de acerto deles (R1-S2-12 §4; spec de produto §6.7; D189, D191).
+"""Modelos externos do catálogo e a taxa de acerto deles (R1-S2-12 §4; spec de produto §6.7; D189, D191, D235).
 
     python scripts/evaluate_external_models.py --platforms filters/external-platforms.json \\
         --catalog catalog/external-models.json --bundle eval/external-eval-bundle.json \\
@@ -12,7 +12,8 @@ prompt nem schema; só acrescenta o `model` (e troca `max_tokens` por `max_compl
 
 Ambiente (segredos e variáveis do repositório):
 - `<ID>_API_KEY` (segredo, ex.: `GROQ_API_KEY`) e `EVAL_TIERS_<ID>` (variável, ex.: `free` ou `free,developer`);
-- `EXTERNAL_EVAL_MIN_USERS` ou `EXTERNAL_EVAL_MIN_USERS_PERCENT` (opcionais; a porcentagem prevalece);
+- `EXTERNAL_EVAL_MIN_USERS` ou `EXTERNAL_EVAL_MIN_USERS_PERCENT` (opcionais; com as duas, a porcentagem prevalece;
+  0 desliga a variável, como se ela não existisse, D235);
 - `USAGE_REPORT_URL` e `USAGE_REPORT_TOKEN` (contagem de usuários da R1-S5-09; opcionais).
 
 Códigos de saída: 0 o arquivo mudou (no `--check`: tudo coerente), 3 nada mudou, 1 erro de entrada (nada é escrito).
@@ -245,15 +246,14 @@ def _env_number(env: dict[str, str], name: str, upper: float | None = None) -> f
 
 
 def meets_user_threshold(model: dict[str, Any], total: int | None, env: dict[str, str]) -> bool:
-    """Limiar de usuários ativos (D189, D191): a porcentagem prevalece sobre o número; sem limiar (ou 0), todos.
-    `activeUsers` nulo conta como 0."""
+    """Limiar de usuários ativos (D189, D191, D235). Uma variável ausente ou com 0 está desligada; com as duas acima de
+    0, vale a porcentagem; com as duas desligadas, todos. `activeUsers` nulo conta como 0, e sem a contagem total a
+    porcentagem não deixa nenhum passar."""
     users = model.get("activeUsers") or 0
     percent = _env_number(env, "EXTERNAL_EVAL_MIN_USERS_PERCENT", upper=100)
-    if percent is not None:
-        if percent == 0:
-            return True
-        return bool(total) and users * 100 / total >= percent
     minimum = _env_number(env, "EXTERNAL_EVAL_MIN_USERS")
+    if percent:
+        return bool(total) and users * 100 / total >= percent
     return not minimum or users >= minimum
 
 
