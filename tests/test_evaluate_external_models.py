@@ -600,7 +600,9 @@ def test_null_active_users_count_as_zero():
 
 @pytest.mark.parametrize("extra", [{"EXTERNAL_EVAL_MIN_USERS_PERCENT": "120"}, {"EXTERNAL_EVAL_MIN_USERS": "dez"},
                                    {"EXTERNAL_EVAL_MIN_USERS": "-1"}, {"EXTERNAL_EVAL_MIN_USERS_PERCENT": "-5"},
-                                   {"EXTERNAL_EVAL_MIN_USERS_PERCENT": "0", "EXTERNAL_EVAL_MIN_USERS": "dez"}])
+                                   {"EXTERNAL_EVAL_MIN_USERS_PERCENT": "0", "EXTERNAL_EVAL_MIN_USERS": "dez"},
+                                   {"EXTERNAL_EVAL_MIN_USERS_PERCENT": "nan"}, {"EXTERNAL_EVAL_MIN_USERS": "nan"},
+                                   {"EXTERNAL_EVAL_MIN_USERS": "inf"}, {"EXTERNAL_EVAL_MIN_USERS": "Infinity"}])
 def test_invalid_threshold_is_an_input_error_even_without_candidates(files, extra):
     assert run(files, FakePlatform(listed=["m-a"]), env=extra) == ext.EXIT_ERROR
     assert not files["external-models.json"].exists()
