@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 import re
 import sys
@@ -240,7 +241,7 @@ def _env_number(env: dict[str, str], name: str, upper: float | None = None) -> f
         value = float(raw)
     except ValueError as error:
         raise EvalInputError(f"variável {name} não é um número: {raw!r}") from error
-    if value < 0 or (upper is not None and value > upper):
+    if not math.isfinite(value) or value < 0 or (upper is not None and value > upper):  # nan e inf: D257 (1)
         raise EvalInputError(f"variável {name} fora da faixa: {raw!r}")
     return value
 
