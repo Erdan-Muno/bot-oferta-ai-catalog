@@ -43,10 +43,13 @@ EXIT_UNCHANGED = 3
 SERVER_CONTEXT = 4096
 # Espera do servidor: carregar um GGUF de 5 GB na CPU do runner leva menos de um minuto; a folga cobre disco lento.
 SERVER_START_TIMEOUT_S = 600
-# Uma página na CPU do runner: o modelo de 8B gera até 790 tokens a ~3 tok/s.
+# Folga para uma página na CPU do runner: uma mensagem (D302) pede até 300 tokens, e o modelo de 8B gera ~3 tok/s.
 COMPLETION_TIMEOUT_S = 1800
 DOWNLOAD_TIMEOUT_S = (30, 300)
 CHUNK = 1024 * 1024
+# Resposta sobre uma mensagem sozinha (`SingleOutputSpec` do app; D302): o tipo dela, e as ofertas só em `offer`.
+KIND_OFFER = "offer"
+NO_OFFER_KINDS = ("accessory", "other", "question", "none")
 
 
 class EvalInputError(Exception):
@@ -198,12 +201,15 @@ def score_page(content: str, expected: list[bool]) -> tuple[int, bool]:
     """Acertos de `is_relevant` numa página e se a resposta é válida.
 
     A mensagem é relevante se alguma entrada dela tem `is_relevant: true` (até 3 ofertas por mensagem). Mensagem sem
-    entrada conta como erro. JSON inválido ou fora da gramática: todas as mensagens da página contam como erro.
+    entrada conta como erro. JSON inválido ou fora da gramática: todas as mensagens da página contam como erro. Na
+    resposta sobre uma mensagem sozinha (`kind`), só `offer` é relevante.
     """
     try:
         data = json.loads(content)
     except ValueError:
         return 0, False
+    if isinstance(data, dict) and "kind" in data:
+        return _score_single(data, expected)
     offers = data.get("offers") if isinstance(data, dict) else None
     if not isinstance(offers, list):
         return 0, False
@@ -217,6 +223,18 @@ def score_page(content: str, expected: list[bool]) -> tuple[int, bool]:
         answered[index] = answered.get(index, False) or relevant
     correct = sum(1 for i, label in enumerate(expected) if i in answered and answered[i] == label)
     return correct, True
+
+
+def _score_single(data: dict[str, Any], expected: list[bool]) -> tuple[int, bool]:
+    """[score_page] da resposta sobre uma mensagem sozinha: `{"kind":"offer","offers":[…]}` ou só o `kind`."""
+    kind, offers = data["kind"], data.get("offers")
+    if kind == KIND_OFFER:
+        valid = isinstance(offers, list) and bool(offers) and all(isinstance(offer, dict) for offer in offers)
+    else:
+        valid = isinstance(kind, str) and kind in NO_OFFER_KINDS and "offers" not in data
+    if not valid or len(expected) != 1:
+        return 0, False
+    return int((kind == KIND_OFFER) == expected[0]), True
 
 
 def select_models(models: list[dict[str, Any]], eval_version: int, force: bool) -> list[dict[str, Any]]:

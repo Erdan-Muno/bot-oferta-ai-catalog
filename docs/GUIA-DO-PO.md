@@ -80,8 +80,8 @@ Cada modelo do catálogo pode ter uma **taxa de acerto** (`accuracy`, de 0 a 100
 Gerenciador de Modelos e na lista de modelos do VIP (ex.: *"Taxa de acerto: 90% (Alta)"*).
 
 - **O que ela mede:** quantas de 50 mensagens fictícias de ofertas o modelo classifica certo (é ou não é
-  oferta do produto procurado), com o mesmo prompt que o app usa. As mensagens e os rótulos vêm do app
-  (`eval/eval-bundle.json`). A velocidade não entra, porque muda a cada aparelho.
+  oferta do produto procurado), com o mesmo prompt que o app usa e, como no app, uma mensagem por vez (D301). As
+  mensagens e os rótulos vêm do app (`eval/eval-bundle.json`). A velocidade não entra, porque muda a cada aparelho.
 - **Só informativa:** a nota não muda o modelo padrão de cada perfil (`defaults`), nem a ordem ou o filtro
   da lista no app. Um modelo com nota baixa continua no catálogo; quem escolhe é o usuário VIP.
 - **Quando ela é calculada:** na execução semanal, depois da busca, num computador do GitHub, sem aparelho.

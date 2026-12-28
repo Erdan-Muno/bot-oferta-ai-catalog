@@ -339,7 +339,7 @@ def test_reasoning_effort_is_dropped_once_per_model_when_the_server_refuses_it(f
 def test_the_published_bundle_asks_for_low_reasoning_effort():
     loaded = json.loads((ROOT / "eval/external-eval-bundle.json").read_text(encoding="utf-8"))
     requests = [page["requests"] for page in loaded["pages"]] + [loaded["probe"]]
-    assert loaded["evalVersion"] == 3
+    assert loaded["evalVersion"] == 4
     assert all(body["reasoning_effort"] == "low" for modes in requests for body in modes.values())
 
 

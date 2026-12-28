@@ -10,6 +10,7 @@ import copy
 import hashlib
 import io
 import json
+import re
 from contextlib import contextmanager
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -171,6 +172,27 @@ def test_score_relevant_if_any_entry_of_the_message_is_relevant():
                                      '{"offers": [{"message_index": "0", "is_relevant": true}]}'])
 def test_invalid_json_or_outside_the_grammar_counts_every_message_as_an_error(content):
     assert evaluate_models.score_page(content, [True, False]) == (0, False)
+
+
+@pytest.mark.parametrize(("content", "relevant"), [
+    ('{"kind": "offer", "offers": [{"name": "Fone", "price": "99", "score": 8}]}', True),
+    ('{"kind": "accessory"}', False), ('{"kind": "other"}', False), ('{"kind": "question"}', False),
+    ('{"kind": "none"}', False)])
+def test_answer_about_a_message_alone(content, relevant):
+    """Resposta do app desde a D302: uma mensagem por página, e só `offer` é relevante."""
+    assert evaluate_models.score_page(content, [relevant]) == (1, True)
+    assert evaluate_models.score_page(content, [not relevant]) == (0, True)
+
+
+@pytest.mark.parametrize("content", ['{"kind": "sale"}', '{"kind": 1}', '{"kind": []}', '{"kind": "offer"}',
+                                     '{"kind": "offer", "offers": []}', '{"kind": "offer", "offers": [1]}',
+                                     '{"kind": "none", "offers": [{}]}'])
+def test_answer_about_a_message_alone_outside_the_grammar_is_an_error(content):
+    assert evaluate_models.score_page(content, [False]) == (0, False)
+
+
+def test_answer_about_a_message_alone_does_not_fit_a_page_with_more():
+    assert evaluate_models.score_page('{"kind": "none"}', [False, False]) == (0, False)
 
 
 def test_missing_message_counts_as_an_error():
@@ -356,6 +378,11 @@ def test_published_bundle_and_lock_agree():
     server = evaluate_models.load_lock(ROOT / "eval" / "llama-server.lock")
     assert published.llama_cpp == server.tag
     assert set(published.profiles) == {"chatml", "chatml-no-think", "llama3", "gemma"}
+    # Uma mensagem por página, como na IA do celular (D302), e os mesmos tipos que o score_page conhece.
+    kinds = (evaluate_models.KIND_OFFER, *evaluate_models.NO_OFFER_KINDS)
+    for pages in published.profiles.values():
+        assert [len(p.expected) for p in pages] == [1] * 50
+        assert all(set(re.findall(r'\\"kind\\":\\"(\w+)', p.grammar)) == set(kinds) for p in pages)
     evaluate_models.check_catalog(json.loads((ROOT / "catalog" / "models.json").read_text(encoding="utf-8")),
                                   published)
 
