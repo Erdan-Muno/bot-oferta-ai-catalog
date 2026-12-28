@@ -537,7 +537,7 @@ def render_advice(advice: list[DefaultAdvice]) -> str:
         lines.append(f"| {TIER_NAMES[item.tier]} | {label(item.current)} | {action} | {item.reason} |")
     lines.append("")
     if any(item.suggested for item in advice):
-        lines += ["Este PR **não** faz a troca, nem se for aceito sozinho. Para trocar, teste o modelo num celular, confira "
+        lines += ["A troca **não** é automática, nem com o PR da semana aceito sozinho. Para trocar, teste o modelo num celular, confira "
                   "a licença dele e edite `defaults` em `filters/hf-filters.json` (guia do PO, seção 6).", ""]
         licenses = [(m["id"], m["license"]) for m in {i.suggested["id"]: i.suggested for i in advice
                                                       if i.suggested}.values()]

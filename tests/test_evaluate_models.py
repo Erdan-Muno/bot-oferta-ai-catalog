@@ -303,7 +303,7 @@ def test_the_report_recommends_without_changing_the_defaults(files):
     assert models_of(paths)["melhor"]["defaultForTiers"] == []
     diff = paths["diff"].read_text(encoding="utf-8")
     assert "| Leve | atual (50%) | **trocar para melhor (100%)** | acerta 50 pontos a mais; " in diff
-    assert "Este PR **não** faz a troca" in diff
+    assert "A troca **não** é automática" in diff
     assert "- Licença de melhor: `mit`" in diff
 
 
@@ -312,7 +312,7 @@ def test_the_report_says_to_keep_the_defaults_when_nothing_is_better(files):
     assert run(paths, FakeEnvironment({"atual": PERFECT}, FakeClock())) == evaluate_models.EXIT_CHANGED
     diff = paths["diff"].read_text(encoding="utf-8")
     assert "| Turbo | atual (100%) | manter | nenhum outro modelo do perfil tem ganho claro |" in diff
-    assert "não** faz a troca" not in diff
+    assert "não** é automática" not in diff
 
 
 # --- Execução ----------------------------------------------------------------------------------
