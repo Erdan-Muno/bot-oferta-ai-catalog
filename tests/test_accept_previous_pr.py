@@ -271,3 +271,10 @@ def test_old_pr_is_decided_while_a_young_one_waits(tmp_path):
     assert [c[:3] for c in gh.writes()] == [["pr", "merge", "15"], ["pr", "edit", "15"], ["pr", "comment", "15"]]
     assert out["action"] == "merged" and out["waiting"] == "true"
     assert out["subject"] == "[Bot Oferta AI] Catálogo aceito automaticamente: Catálogo 2026-12-07"
+
+
+def test_the_email_brings_the_recommendation_of_default_models():
+    body = ("### Taxa de acerto (pacote evalVersion 3)\n\nNenhum modelo para avaliar.\n\n"
+            "### Recomendação de modelo padrão\n\n| Leve | a (58%) | **trocar para b (76%)** | motivo |\n")
+    assert app.extract_sections(body) == (
+        "### Recomendação de modelo padrão\n\n| Leve | a (58%) | **trocar para b (76%)** | motivo |")

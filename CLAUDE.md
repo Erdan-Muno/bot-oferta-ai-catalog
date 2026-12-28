@@ -32,8 +32,9 @@ e a spec de produto §6.1–§6.6. Elas prevalecem sobre este repositório.
 - **`schemaVersion` é 1.** Mudar faz os apps instalados rejeitarem o catálogo. Campo novo entra como
   opcional (ex.: `languages`, D73).
 - **Saída determinística:** mesma entrada, mesmo `models.json`, byte a byte (ordem de chaves e modelos fixa).
-- **`accuracy` é da versão do arquivo:** a mescla a mantém só com o mesmo `sha256`. A nota não entra nas
-  regras de `defaults` (D165).
+- **`accuracy` é da versão do arquivo:** a mescla a mantém só com o mesmo `sha256`. A nota não muda o
+  `defaults` (D165): o `evaluate_models.py` só **recomenda** a troca no relatório, e quem edita é o PO (D304). O PR da
+  semana pode ser aceito sozinho, então nunca aplique a recomendação no script.
 - **Tag do llama.cpp:** o `eval/llama-server.lock` tem a mesma tag do pacote (`llamaCpp`); o script recusa
   tags diferentes.
 - **`--today` nos testes:** nada de data do sistema; o script recebe a data de hoje por parâmetro.

@@ -244,6 +244,77 @@ def test_selection_order_and_eval_version():
         "a-small", "c-done", "d-old", "b-big"]
 
 
+# --- Recomendação de modelo padrão (D304) ---------------------------------------------------------
+
+def scored(model_id: str, params_b: float, percent: int | None, size_gb: float, *tiers: str, version: int = 3,
+           **fields) -> dict:
+    accuracy = None if percent is None else {"percent": percent, "evalVersion": version, "evaluatedAt": "2026-12-14"}
+    return {"id": model_id, "paramsB": params_b, "status": "active", "license": "apache-2.0",
+            "sizeBytes": int(size_gb * 1e9), "defaultForTiers": list(tiers), "accuracy": accuracy, **fields}
+
+
+def suggestions(*models: dict) -> dict[str, str | None]:
+    return {a.tier: a.suggested and a.suggested["id"] for a in evaluate_models.advise_defaults(list(models), 3)}
+
+
+def test_recommends_the_most_accurate_model_of_the_tier():
+    # As notas reais de 2026-12-28, antes da troca do Leve.
+    assert suggestions(scored("qwen3-1.7b", 1.7, 58, 1.11, "LOW"), scored("gemma3-1b", 1, 76, 0.81),
+                       scored("qwen2.5-1.5b", 1.5, 56, 1.12), scored("qwen3-4b", 4, 96, 2.5, "MID", "HIGH"),
+                       scored("qwen2.5-7b", 7, 96, 4.68), scored("qwen3-8b", 8, 92, 5.03)
+                       ) == {"LOW": "gemma3-1b", "MID": None, "HIGH": None}
+
+
+@pytest.mark.parametrize(("percent", "size_gb", "expected"), [
+    (85, 1.2, None),          # 5 pontos: pode ser acaso
+    (86, 1.2, "outro"),       # 6 pontos, mesmo com arquivo maior
+    (80, 0.9, "outro"),       # mesma nota e 10% menor
+    (80, 0.95, None),         # mesma nota e quase do mesmo tamanho
+    (79, 0.5, None),          # menor, mas acerta menos
+])
+def test_recommends_only_a_clear_gain(percent, size_gb, expected):
+    assert suggestions(scored("atual", 1.7, 80, 1.0, "LOW"), scored("outro", 1, percent, size_gb)) == {"LOW": expected}
+
+
+def test_a_model_above_the_size_of_the_tier_is_not_recommended():
+    models = [scored("leve", 1, 60, 0.8, "LOW"), scored("medio", 4, 80, 2.5, "MID", "HIGH"), scored("grande", 8, 96, 5)]
+    assert suggestions(*models) == {"LOW": None, "MID": None, "HIGH": "grande"}
+
+
+@pytest.mark.parametrize("other", [
+    scored("outro", 1, 99, 0.5, status="deprecated"),
+    scored("outro", 1, 99, 0.5, version=2),
+    scored("outro", 1, None, 0.5),
+])
+def test_only_active_models_with_a_current_score_are_recommended(other):
+    assert suggestions(scored("atual", 1.7, 60, 1.0, "LOW"), other) == {"LOW": None}
+
+
+def test_a_default_without_a_current_score_has_no_recommendation():
+    advice = evaluate_models.advise_defaults([scored("atual", 1.7, 60, 1.0, "LOW", version=2),
+                                              scored("outro", 1, 99, 0.5)], 3)
+    assert [(a.suggested, a.reason) for a in advice] == [(None, "o padrão está sem nota do pacote atual")]
+
+
+def test_the_report_recommends_without_changing_the_defaults(files):
+    paths = files(catalog(catalog_model("atual", "chatml-no-think", 4), catalog_model("melhor", "llama3", 1, license="mit")))
+    assert run(paths, FakeEnvironment({"atual": HALF, "melhor": PERFECT}, FakeClock())) == evaluate_models.EXIT_CHANGED
+    assert models_of(paths)["atual"]["defaultForTiers"] == ["LOW", "MID", "HIGH"]
+    assert models_of(paths)["melhor"]["defaultForTiers"] == []
+    diff = paths["diff"].read_text(encoding="utf-8")
+    assert "| Leve | atual (50%) | **trocar para melhor (100%)** | acerta 50 pontos a mais; " in diff
+    assert "Este PR **não** faz a troca" in diff
+    assert "- Licença de melhor: `mit`" in diff
+
+
+def test_the_report_says_to_keep_the_defaults_when_nothing_is_better(files):
+    paths = files(catalog(catalog_model("atual", "chatml-no-think", 4)))
+    assert run(paths, FakeEnvironment({"atual": PERFECT}, FakeClock())) == evaluate_models.EXIT_CHANGED
+    diff = paths["diff"].read_text(encoding="utf-8")
+    assert "| Turbo | atual (100%) | manter | nenhum outro modelo do perfil tem ganho claro |" in diff
+    assert "não** faz a troca" not in diff
+
+
 # --- Execução ----------------------------------------------------------------------------------
 
 def test_fills_accuracy_of_active_models_of_known_profiles(files):

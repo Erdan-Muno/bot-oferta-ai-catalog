@@ -81,6 +81,10 @@ jobs:
             --base-catalog "$RUNNER_TEMP/published.json" --used-minutes-out "$GITHUB_OUTPUT"
           echo "code=$?" >> "$GITHUB_OUTPUT"
 
+      # A recomendação de modelo padrão (D304) aparece no resumo da execução mesmo na semana sem PR.
+      - if: steps.eval.conclusion == 'success' && (steps.eval.outputs.code == '0' || steps.eval.outputs.code == '3')
+        run: sed -n '/^### Recomendação de modelo padrão/,$p' catalog-diff.md >> "$GITHUB_STEP_SUMMARY"
+
       # Modelos externos (D189, D191): com o que sobrou dos 100 min. Sem a chave ou a variável de planos de uma
       # plataforma, ela é publicada sem nota, com o motivo no catalog-diff.md.
       - id: external

@@ -45,6 +45,11 @@ APP_PROFILES = {"LOW": (2048, 4), "MID": (4096, 4), "HIGH": (8192, 4)}
 # Porte de cada perfil na §8.2, em bilhões de parâmetros, para o modelo que não é padrão de nenhum.
 LOW_MAX_PARAMS_B = 2
 MID_MAX_PARAMS_B = 4
+# Recomendação de troca do padrão (D304): só com ganho claro. São 50 mensagens, então 6 pontos são 3 mensagens; com
+# menos, a diferença pode ser acaso. Com nota igual ou maior, também vale um arquivo pelo menos 10% menor.
+MIN_ACCURACY_GAIN = 6
+LIGHTER_SIZE_RATIO = 0.9
+TIER_NAMES = {"LOW": "Leve", "MID": "Equilibrado", "HIGH": "Turbo"}
 # Espera do servidor: carregar um GGUF de 5 GB na CPU do runner leva menos de um minuto; a folga cobre disco lento.
 SERVER_START_TIMEOUT_S = 600
 # Folga para uma página na CPU do runner: uma mensagem (D302) pede até 300 tokens, e o modelo de 8B gera ~3 tok/s.
@@ -248,6 +253,61 @@ def app_profile(model: dict[str, Any]) -> str:
             return tier
     params = model.get("paramsB", 0)
     return "LOW" if params <= LOW_MAX_PARAMS_B else "MID" if params <= MID_MAX_PARAMS_B else "HIGH"
+
+
+def fits_tier(model: dict[str, Any], tier: str) -> bool:
+    """Se o porte do modelo cabe no perfil: até 2B no Leve, até 4B no Equilibrado e qualquer um no Turbo."""
+    limit = {"LOW": LOW_MAX_PARAMS_B, "MID": MID_MAX_PARAMS_B}.get(tier, math.inf)
+    return model.get("paramsB", 0) <= limit
+
+
+@dataclass(frozen=True)
+class DefaultAdvice:
+    """O que o relatório diz do padrão de um perfil. `suggested` é `None` quando o padrão atual deve ficar."""
+
+    tier: str
+    current: dict[str, Any]
+    suggested: dict[str, Any] | None
+    reason: str
+
+
+def advise_defaults(models: list[dict[str, Any]], eval_version: int) -> list[DefaultAdvice]:
+    """Compara o padrão de cada perfil com os outros modelos `active` que cabem nele (D304).
+
+    Só entram notas do pacote atual: as de pacotes diferentes não se comparam. É só uma recomendação: `defaults` e
+    `defaultForTiers` não mudam aqui, porque o PR da semana pode ser aceito sozinho (D08).
+    """
+    def percent(model: dict[str, Any]) -> int | None:
+        accuracy = model.get("accuracy")
+        return accuracy["percent"] if isinstance(accuracy, dict) and accuracy.get("evalVersion") == eval_version else None
+
+    advice = []
+    for tier in APP_PROFILES:
+        current = next((m for m in models if tier in m.get("defaultForTiers", [])), None)
+        if current is None:
+            continue
+        score = percent(current)
+        if score is None:
+            advice.append(DefaultAdvice(tier, current, None, "o padrão está sem nota do pacote atual"))
+            continue
+        others = [m for m in models if m is not current and m.get("status") == "active" and fits_tier(m, tier)
+                  and percent(m) is not None]
+        better = [m for m in others if percent(m) >= score + MIN_ACCURACY_GAIN]
+        lighter = [m for m in others if percent(m) >= score
+                   and m["sizeBytes"] <= current["sizeBytes"] * LIGHTER_SIZE_RATIO]
+        # A maior nota; no empate, o menor arquivo e, por fim, o id, para a saída ser sempre a mesma.
+        best = min(better or lighter, key=lambda m: (-percent(m), m["sizeBytes"], m["id"]), default=None)
+        if best is None:
+            advice.append(DefaultAdvice(tier, current, None, "nenhum outro modelo do perfil tem ganho claro"))
+        else:
+            gain = percent(best) - score
+            reason = f"acerta {gain} pontos a mais" if gain else "mesma nota"
+            advice.append(DefaultAdvice(tier, current, best, f"{reason}; arquivo de {_gb(best)} contra {_gb(current)}"))
+    return advice
+
+
+def _gb(model: dict[str, Any]) -> str:
+    return f"{model['sizeBytes'] / 1e9:.2f} GB".replace(".", ",")
 
 
 def select_models(models: list[dict[str, Any]], eval_version: int, force: bool) -> list[dict[str, Any]]:
@@ -464,13 +524,35 @@ def render_section(report: Report, selected: int) -> str:
     return "\n".join(lines) + "\n"
 
 
+def render_advice(advice: list[DefaultAdvice]) -> str:
+    """Seção "Recomendação de modelo padrão" do PR da semana e do resumo da execução."""
+    def label(model: dict[str, Any]) -> str:
+        accuracy = model.get("accuracy")
+        return f"{model['id']} ({accuracy['percent']}%)" if isinstance(accuracy, dict) else model["id"]
+
+    lines = ["### Recomendação de modelo padrão", "", "| perfil | padrão atual | recomendação | motivo |",
+             "| :--- | :--- | :--- | :--- |"]
+    for item in advice:
+        action = f"**trocar para {label(item.suggested)}**" if item.suggested else "manter"
+        lines.append(f"| {TIER_NAMES[item.tier]} | {label(item.current)} | {action} | {item.reason} |")
+    lines.append("")
+    if any(item.suggested for item in advice):
+        lines += ["Este PR **não** faz a troca, nem se for aceito sozinho. Para trocar, teste o modelo num celular, confira "
+                  "a licença dele e edite `defaults` em `filters/hf-filters.json` (guia do PO, seção 6).", ""]
+        licenses = [(m["id"], m["license"]) for m in {i.suggested["id"]: i.suggested for i in advice
+                                                      if i.suggested}.values()]
+        lines += [f"- Licença de {model_id}: `{license_id}`" for model_id, license_id in licenses] + [""]
+    return "\n".join(lines) + "\n"
+
+
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Calcula a taxa de acerto dos modelos do catálogo.")
     parser.add_argument("--catalog", required=True, type=Path)
     parser.add_argument("--bundle", required=True, type=Path)
     parser.add_argument("--server-lock", type=Path)
     parser.add_argument("--budget-minutes", type=float, default=100)
-    parser.add_argument("--diff", type=Path, help="acrescenta a seção \"Taxa de acerto\" a este arquivo")
+    parser.add_argument("--diff", type=Path, help="acrescenta a este arquivo as seções \"Taxa de acerto\" e "
+                                                "\"Recomendação de modelo padrão\"")
     parser.add_argument("--force", action="store_true", help="reavalia todos os modelos active")
     parser.add_argument("--check", action="store_true", help="só confere o evalVersion das notas (check do PR)")
     parser.add_argument("--base-catalog", type=Path,
@@ -552,9 +634,14 @@ def run(args: argparse.Namespace, *, environment: Any, clock: Callable[[], float
 
     for model_id, reason in report.skipped:
         log.warn("não avaliado", f"{model_id}: {reason}")
+    advice = advise_defaults(catalog["models"], bundle.eval_version)
+    for item in advice:
+        if item.suggested:
+            log.info("padrão", f"{item.tier}: recomendado trocar {item.current['id']} por {item.suggested['id']}")
     if args.diff is not None:
         with args.diff.open("a", encoding="utf-8", newline="\n") as out:
             out.write(render_section(report, len(selected)))
+            out.write(render_advice(advice))
     if changed:
         catalog["catalogVersion"] = catalog_merge.next_catalog_version(base.get("catalogVersion"), today)
         catalog["generatedAt"] = update_catalog.generated_at(args.today, now)
