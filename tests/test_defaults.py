@@ -10,9 +10,9 @@ from hf_source import License
 def test_published_defaults_are_applied(workdir, world):
     run = run_cli(workdir, world, "--skip-head")
     defaults = {t: m["id"] for m in run.catalog["models"] for t in m["defaultForTiers"]}
-    assert defaults == {"LOW": "qwen3-1.7b-instruct-q4km", "MID": "qwen3-4b-instruct-q4km",
+    assert defaults == {"LOW": "gemma3-1b-instruct-q4km", "MID": "qwen3-4b-instruct-q4km",
                         "HIGH": "qwen3-4b-instruct-q4km"}
-    assert "| qwen3-1.7b-instruct-q4km | qwen3-4b-instruct-q4km | qwen3-4b-instruct-q4km |" in run.diff
+    assert "| gemma3-1b-instruct-q4km | qwen3-4b-instruct-q4km | qwen3-4b-instruct-q4km |" in run.diff
 
 
 def test_default_blocked_by_license_exits_1_with_reason(workdir, world):

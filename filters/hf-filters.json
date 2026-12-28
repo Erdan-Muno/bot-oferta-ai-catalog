@@ -18,7 +18,7 @@
   ],
   "exclude": ["*-abliterated*", "*uncensored*", "*-base-*", "*coder*", "*-pt-*", "*-pt", "*thinking*", "*heretic*"],
   "defaults": {
-    "LOW": "qwen3-1.7b-instruct-q4km",
+    "LOW": "gemma3-1b-instruct-q4km",
     "MID": "qwen3-4b-instruct-q4km",
     "HIGH": "qwen3-4b-instruct-q4km"
   },

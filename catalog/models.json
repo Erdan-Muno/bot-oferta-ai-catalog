@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "2026.12.28-1",
-  "generatedAt": "2026-12-28T02:19:16Z",
+  "catalogVersion": "2026.12.28-2",
+  "generatedAt": "2026-12-28T05:35:19Z",
   "models": [
     {
       "id": "gemma3-1b-instruct-q4km",
@@ -19,7 +19,9 @@
       "licenseAttribution": "Gemma é fornecido sob e sujeito aos Termos de Uso do Gemma (ai.google.dev/gemma/terms).",
       "contextMax": 32768,
       "kvBytesPerToken": 26624,
-      "defaultForTiers": [],
+      "defaultForTiers": [
+        "LOW"
+      ],
       "promptProfile": "gemma",
       "status": "active",
       "addedAt": "2026-12-11",
@@ -181,9 +183,7 @@
       "licenseAttribution": null,
       "contextMax": 40960,
       "kvBytesPerToken": 114688,
-      "defaultForTiers": [
-        "LOW"
-      ],
+      "defaultForTiers": [],
       "promptProfile": "chatml-no-think",
       "status": "active",
       "addedAt": "2026-12-11",
