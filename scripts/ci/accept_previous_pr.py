@@ -31,7 +31,7 @@ from datetime import datetime, timedelta, timezone
 LABEL_UPDATE = "catalog-update"
 LABEL_ACCEPTED = "auto-accepted"
 SUBJECT_PREFIX = "[Bot Oferta AI]"
-EMAIL_SECTIONS = ("Adicionados", "Depreciados", "Removidos", "Excluídos por licença")
+EMAIL_SECTIONS = ("Adicionados", "Depreciados", "Removidos", "Excluídos por licença", "Recomendação de modelo padrão")
 # D150: só PR aberto há 6 dias ou mais é decidido (a execução agendada é semanal).
 MIN_AGE = timedelta(days=6)
 # O GitHub calcula o `mergeable` sob demanda: a primeira consulta pode vir UNKNOWN.

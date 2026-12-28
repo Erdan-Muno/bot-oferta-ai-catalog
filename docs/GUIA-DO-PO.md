@@ -30,7 +30,7 @@ Abra o arquivo no site do GitHub e clique no lápis (**Edit this file**). Ao sal
 | `constraints.maxModelsPerFamily` | Máximo de modelos da mesma família | `3` |
 | `include` | Modelos que entram mesmo fora da busca (ainda passam pela licença) | `{ "hfRepo": "Qwen/Qwen3-4B-GGUF", "hfFile": "Qwen3-4B-Q4_K_M.gguf" }` |
 | `exclude` | Nomes que nunca entram (aceita `*`) | `"*uncensored*"`, `"*coder*"`, `"*thinking*"` |
-| `defaults` | O modelo padrão de cada perfil | `"LOW": "qwen3-1.7b-instruct-q4km"` |
+| `defaults` | O modelo padrão de cada perfil | `"LOW": "gemma3-1b-instruct-q4km"` |
 | `promptProfileByFamily` | Formato de conversa de cada família (técnico; mude só com a equipe) | `"qwen3": "chatml-no-think"` |
 
 **Licenças não são configuráveis.** Só entram modelos cuja licença permite uso comercial, pela lista
@@ -43,7 +43,8 @@ alteração no script e no app.
 Toda segunda-feira, às 09:00 (horário de Brasília), um workflow procura modelos novos. Se o catálogo
 mudou, chega um PR chamado **Catálogo AAAA-MM-DD**, com a label `catalog-update` e o resumo das
 mudanças no corpo: modelos adicionados, alterados, depreciados e removidos, modelos excluídos por
-licença e o modelo padrão de cada perfil. Se nada mudou, não chega PR.
+licença e o modelo padrão de cada perfil. A seção **Recomendação de modelo padrão** diz se vale trocar o
+padrão de algum perfil (seção 6). Se nada mudou, não chega PR.
 
 - **Aceitar:** faça o merge do PR (**Merge pull request**). O catálogo é publicado em poucos minutos.
 - **Rejeitar:** feche o PR (**Close pull request**). Nada do PR é aceito. Na semana seguinte o mesmo
@@ -58,7 +59,7 @@ estiver aberto nenhum PR novo é aberto.
 
 - **check `validate-catalog` verde e sem conflito:** o PR é aceito (merge), ganha a label
   `auto-accepted` e um comentário com a data, e você recebe um e-mail com o link e o resumo dos
-  modelos adicionados, depreciados, removidos e excluídos por licença;
+  modelos adicionados, depreciados, removidos e excluídos por licença, e com a recomendação de modelo padrão;
 - **check vermelho, ainda rodando ou conflito:** o PR é fechado sem aceite, com um comentário com o
   motivo, e você recebe um e-mail com o motivo e o link da execução que falhou.
 
@@ -74,16 +75,29 @@ Acrescente o nome dele (ou um padrão com `*`) à lista `exclude` em `filters/hf
 Edite `defaults` em `filters/hf-filters.json` com o `id` de um modelo que já esteja no catálogo.
 Os usuários Free daquele perfil passam a baixar o novo modelo, só no Wi-Fi.
 
+**A execução semanal recomenda a troca (D304).** Ela compara o padrão de cada perfil com os outros modelos ativos do
+porte dele (até 2B no Leve, até 4B no Equilibrado e todos no Turbo) e recomenda o de maior nota quando ele:
+
+- acerta pelo menos **6 pontos** a mais, o que equivale a 3 das 50 mensagens; ou
+- tem nota igual ou maior e o arquivo é pelo menos **10% menor**, porque um modelo menor costuma ser mais rápido.
+
+A recomendação aparece no PR da semana, no e-mail do aceite automático e no resumo da execução (aba **Actions**), mesmo
+quando não há PR. Ela **nunca troca o padrão sozinha**, nem se o PR for aceito automaticamente. Antes de editar
+`defaults`, peça um teste do modelo num celular e confira a licença: o Gemma e o Llama exigem repassar os termos deles.
+
 ## 7. Taxa de acerto dos modelos
 
 Cada modelo do catálogo pode ter uma **taxa de acerto** (`accuracy`, de 0 a 100%), que o app mostra no
 Gerenciador de Modelos e na lista de modelos do VIP (ex.: *"Taxa de acerto: 90% (Alta)"*).
 
 - **O que ela mede:** quantas de 50 mensagens fictícias de ofertas o modelo classifica certo (é ou não é
-  oferta do produto procurado), com o mesmo prompt que o app usa. As mensagens e os rótulos vêm do app
-  (`eval/eval-bundle.json`). A velocidade não entra, porque muda a cada aparelho.
-- **Só informativa:** a nota não muda o modelo padrão de cada perfil (`defaults`), nem a ordem ou o filtro
-  da lista no app. Um modelo com nota baixa continua no catálogo; quem escolhe é o usuário VIP.
+  oferta do produto procurado), com o mesmo prompt que o app usa e, como no app, uma mensagem por vez (D301). As
+  mensagens e os rótulos vêm do app (`eval/eval-bundle.json`). A velocidade não entra, porque muda a cada aparelho.
+- **Com os parâmetros do app:** cada modelo roda na CPU com o contexto e as threads do perfil em que o app o sugere:
+  Leve (2.048), Equilibrado (4.096) ou Turbo (8.192), sempre com 4 threads. O modelo que não é padrão de nenhum perfil
+  usa o do porte dele: até 2B, Leve; até 4B, Equilibrado; acima, Turbo.
+- **Não decide nada sozinha:** a nota serve para recomendar a troca do modelo padrão (seção 6), mas não muda o
+  `defaults`, nem a ordem ou o filtro da lista no app. Um modelo com nota baixa continua no catálogo; quem escolhe é o usuário VIP.
 - **Quando ela é calculada:** na execução semanal, depois da busca, num computador do GitHub, sem aparelho.
   Entram os modelos ativos sem nota, os de **arquivo novo** (o `sha256` mudou, e a nota antiga é apagada) e
   os avaliados com um **pacote anterior** (o app mudou o prompt ou as mensagens e subiu o `evalVersion`).

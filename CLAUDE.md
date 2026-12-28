@@ -32,8 +32,9 @@ e a spec de produto §6.1–§6.6. Elas prevalecem sobre este repositório.
 - **`schemaVersion` é 1.** Mudar faz os apps instalados rejeitarem o catálogo. Campo novo entra como
   opcional (ex.: `languages`, D73).
 - **Saída determinística:** mesma entrada, mesmo `models.json`, byte a byte (ordem de chaves e modelos fixa).
-- **`accuracy` é da versão do arquivo:** a mescla a mantém só com o mesmo `sha256`. A nota não entra nas
-  regras de `defaults` (D165).
+- **`accuracy` é da versão do arquivo:** a mescla a mantém só com o mesmo `sha256`. A nota não muda o
+  `defaults` (D165): o `evaluate_models.py` só **recomenda** a troca no relatório, e quem edita é o PO (D304). O PR da
+  semana pode ser aceito sozinho, então nunca aplique a recomendação no script.
 - **Tag do llama.cpp:** o `eval/llama-server.lock` tem a mesma tag do pacote (`llamaCpp`); o script recusa
   tags diferentes.
 - **`--today` nos testes:** nada de data do sistema; o script recebe a data de hoje por parâmetro.
@@ -47,7 +48,7 @@ e a spec de produto §6.1–§6.6. Elas prevalecem sobre este repositório.
 - Taxa de acerto: `python scripts/evaluate_models.py --catalog catalog/models.json --bundle eval/eval-bundle.json
   --server-lock eval/llama-server.lock --budget-minutes 100 [--diff catalog-diff.md] [--force]`; códigos 0, 3 e 1
   como acima. No Windows, `--server-bin <llama-server.exe>` do build `win-cpu-x64` da mesma versão do lock, e
-  `--threads` com os núcleos físicos. `--models id1,id2` avalia só esses. Sempre na CPU, nunca na GPU (D183). Testes
+  sem `--threads`: o contexto e as threads são os do perfil do app (`APP_PROFILES`). `--models id1,id2` avalia só esses. Sempre na CPU, nunca na GPU (D183). Testes
   sem rede: `FakeEnvironment` em `tests/test_evaluate_models.py`.
 - Modelos externos: `python scripts/evaluate_external_models.py --platforms filters/external-platforms.json
   --catalog catalog/external-models.json --bundle eval/external-eval-bundle.json --budget-minutes <N>

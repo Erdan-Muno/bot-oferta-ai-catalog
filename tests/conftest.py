@@ -156,6 +156,7 @@ def standard_world() -> FakeSource:
     source.add("unsloth/Qwen3-1.7B-GGUF", downloads=560_000, size=1_107_409_472)
     source.add("bartowski/Qwen_Qwen3-1.7B-GGUF", downloads=90_000, license=None, base_model="Qwen/Qwen3-1.7B")
     source.base_licenses["Qwen/Qwen3-1.7B"] = License(id="apache-2.0")
+    source.add("lmstudio-community/gemma-3-1b-it-GGUF", downloads=150_000, license="gemma", size=806_058_240)
     source.add("Qwen/Qwen2.5-3B-Instruct-GGUF", downloads=480_000, license="other",
                base_model="Qwen/Qwen2.5-3B-Instruct")
     source.base_licenses["Qwen/Qwen2.5-3B-Instruct"] = License(id="other", name="qwen-research")

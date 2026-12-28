@@ -39,14 +39,26 @@ EXIT_CHANGED = 0
 EXIT_ERROR = 1
 EXIT_UNCHANGED = 3
 
-# Contexto do servidor (R1-S2-09 §4): cabe o maior prompt do pacote com a resposta.
-SERVER_CONTEXT = 4096
+# Contexto e threads que o app recomenda em cada perfil (`TierCalculator`; §8.2 da spec de produto). No HIGH são de 4 a
+# 6 threads, conforme os núcleos de performance (D298): aqui vale o mínimo, que também cabe no runner.
+APP_PROFILES = {"LOW": (2048, 4), "MID": (4096, 4), "HIGH": (8192, 4)}
+# Porte de cada perfil na §8.2, em bilhões de parâmetros, para o modelo que não é padrão de nenhum.
+LOW_MAX_PARAMS_B = 2
+MID_MAX_PARAMS_B = 4
+# Recomendação de troca do padrão (D304): só com ganho claro. São 50 mensagens, então 6 pontos são 3 mensagens; com
+# menos, a diferença pode ser acaso. Com nota igual ou maior, também vale um arquivo pelo menos 10% menor.
+MIN_ACCURACY_GAIN = 6
+LIGHTER_SIZE_RATIO = 0.9
+TIER_NAMES = {"LOW": "Leve", "MID": "Equilibrado", "HIGH": "Turbo"}
 # Espera do servidor: carregar um GGUF de 5 GB na CPU do runner leva menos de um minuto; a folga cobre disco lento.
 SERVER_START_TIMEOUT_S = 600
-# Uma página na CPU do runner: o modelo de 8B gera até 790 tokens a ~3 tok/s.
+# Folga para uma página na CPU do runner: uma mensagem (D302) pede até 300 tokens, e o modelo de 8B gera ~3 tok/s.
 COMPLETION_TIMEOUT_S = 1800
 DOWNLOAD_TIMEOUT_S = (30, 300)
 CHUNK = 1024 * 1024
+# Resposta sobre uma mensagem sozinha (`SingleOutputSpec` do app; D302): o tipo dela, e as ofertas só em `offer`.
+KIND_OFFER = "offer"
+NO_OFFER_KINDS = ("accessory", "other", "question", "none")
 
 
 class EvalInputError(Exception):
@@ -198,12 +210,15 @@ def score_page(content: str, expected: list[bool]) -> tuple[int, bool]:
     """Acertos de `is_relevant` numa página e se a resposta é válida.
 
     A mensagem é relevante se alguma entrada dela tem `is_relevant: true` (até 3 ofertas por mensagem). Mensagem sem
-    entrada conta como erro. JSON inválido ou fora da gramática: todas as mensagens da página contam como erro.
+    entrada conta como erro. JSON inválido ou fora da gramática: todas as mensagens da página contam como erro. Na
+    resposta sobre uma mensagem sozinha (`kind`), só `offer` é relevante.
     """
     try:
         data = json.loads(content)
     except ValueError:
         return 0, False
+    if isinstance(data, dict) and "kind" in data:
+        return _score_single(data, expected)
     offers = data.get("offers") if isinstance(data, dict) else None
     if not isinstance(offers, list):
         return 0, False
@@ -217,6 +232,82 @@ def score_page(content: str, expected: list[bool]) -> tuple[int, bool]:
         answered[index] = answered.get(index, False) or relevant
     correct = sum(1 for i, label in enumerate(expected) if i in answered and answered[i] == label)
     return correct, True
+
+
+def _score_single(data: dict[str, Any], expected: list[bool]) -> tuple[int, bool]:
+    """[score_page] da resposta sobre uma mensagem sozinha: `{"kind":"offer","offers":[…]}` ou só o `kind`."""
+    kind, offers = data["kind"], data.get("offers")
+    if kind == KIND_OFFER:
+        valid = isinstance(offers, list) and bool(offers) and all(isinstance(offer, dict) for offer in offers)
+    else:
+        valid = isinstance(kind, str) and kind in NO_OFFER_KINDS and "offers" not in data
+    if not valid or len(expected) != 1:
+        return 0, False
+    return int((kind == KIND_OFFER) == expected[0]), True
+
+
+def app_profile(model: dict[str, Any]) -> str:
+    """Perfil do app em que o modelo é avaliado: o mais leve de que ele é o padrão ou, sem um, o do porte dele."""
+    for tier in APP_PROFILES:
+        if tier in model.get("defaultForTiers", []):
+            return tier
+    params = model.get("paramsB", 0)
+    return "LOW" if params <= LOW_MAX_PARAMS_B else "MID" if params <= MID_MAX_PARAMS_B else "HIGH"
+
+
+def fits_tier(model: dict[str, Any], tier: str) -> bool:
+    """Se o porte do modelo cabe no perfil: até 2B no Leve, até 4B no Equilibrado e qualquer um no Turbo."""
+    limit = {"LOW": LOW_MAX_PARAMS_B, "MID": MID_MAX_PARAMS_B}.get(tier, math.inf)
+    return model.get("paramsB", 0) <= limit
+
+
+@dataclass(frozen=True)
+class DefaultAdvice:
+    """O que o relatório diz do padrão de um perfil. `suggested` é `None` quando o padrão atual deve ficar."""
+
+    tier: str
+    current: dict[str, Any]
+    suggested: dict[str, Any] | None
+    reason: str
+
+
+def advise_defaults(models: list[dict[str, Any]], eval_version: int) -> list[DefaultAdvice]:
+    """Compara o padrão de cada perfil com os outros modelos `active` que cabem nele (D304).
+
+    Só entram notas do pacote atual: as de pacotes diferentes não se comparam. É só uma recomendação: `defaults` e
+    `defaultForTiers` não mudam aqui, porque o PR da semana pode ser aceito sozinho (D08).
+    """
+    def percent(model: dict[str, Any]) -> int | None:
+        accuracy = model.get("accuracy")
+        return accuracy["percent"] if isinstance(accuracy, dict) and accuracy.get("evalVersion") == eval_version else None
+
+    advice = []
+    for tier in APP_PROFILES:
+        current = next((m for m in models if tier in m.get("defaultForTiers", [])), None)
+        if current is None:
+            continue
+        score = percent(current)
+        if score is None:
+            advice.append(DefaultAdvice(tier, current, None, "o padrão está sem nota do pacote atual"))
+            continue
+        others = [m for m in models if m is not current and m.get("status") == "active" and fits_tier(m, tier)
+                  and percent(m) is not None]
+        better = [m for m in others if percent(m) >= score + MIN_ACCURACY_GAIN]
+        lighter = [m for m in others if percent(m) >= score
+                   and m["sizeBytes"] <= current["sizeBytes"] * LIGHTER_SIZE_RATIO]
+        # A maior nota; no empate, o menor arquivo e, por fim, o id, para a saída ser sempre a mesma.
+        best = min(better or lighter, key=lambda m: (-percent(m), m["sizeBytes"], m["id"]), default=None)
+        if best is None:
+            advice.append(DefaultAdvice(tier, current, None, "nenhum outro modelo do perfil tem ganho claro"))
+        else:
+            gain = percent(best) - score
+            reason = f"acerta {gain} pontos a mais" if gain else "mesma nota"
+            advice.append(DefaultAdvice(tier, current, best, f"{reason}; arquivo de {_gb(best)} contra {_gb(current)}"))
+    return advice
+
+
+def _gb(model: dict[str, Any]) -> str:
+    return f"{model['sizeBytes'] / 1e9:.2f} GB".replace(".", ",")
 
 
 def select_models(models: list[dict[str, Any]], eval_version: int, force: bool) -> list[dict[str, Any]]:
@@ -321,7 +412,8 @@ class CompletionClient:
 class LlamaServer(CompletionClient):
     """Um `llama-server` com um modelo, só em `127.0.0.1`."""
 
-    def __init__(self, binary: Path, model_path: Path, threads: int, log_path: Path, http: Any) -> None:
+    def __init__(self, binary: Path, model_path: Path, context: int, threads: int, log_path: Path,
+                 http: Any) -> None:
         port = _free_port()
         super().__init__(f"http://127.0.0.1:{port}", http)
         env = dict(os.environ)
@@ -330,7 +422,7 @@ class LlamaServer(CompletionClient):
         self.log_file = log_path.open("wb")
         try:
             self.process = subprocess.Popen(
-                [str(binary), "-m", str(model_path), "-c", str(SERVER_CONTEXT), "-t", str(threads), "-np", "1",
+                [str(binary), "-m", str(model_path), "-c", str(context), "-t", str(threads), "-np", "1",
                  "--host", "127.0.0.1", "--port", str(port), "--no-webui"],
                 stdout=self.log_file, stderr=subprocess.STDOUT, env=env)
         except OSError as error:
@@ -364,7 +456,8 @@ class LlamaServer(CompletionClient):
 class RunnerEnvironment:
     """Baixa o servidor e cada GGUF numa pasta temporária; o GGUF é apagado antes do próximo modelo."""
 
-    def __init__(self, lock: ServerLock, server_dir: Path, server_bin: Path | None, threads: int, log: Log) -> None:
+    def __init__(self, lock: ServerLock, server_dir: Path, server_bin: Path | None, threads: int | None,
+                 log: Log) -> None:
         import requests  # só no ambiente real: os testes não precisam da rede
 
         self.http = requests
@@ -389,7 +482,9 @@ class RunnerEnvironment:
             self.log.info("download", f"{model['id']}: {model['sizeBytes'] / 1e9:.2f} GB")
             download_verified(model["downloadUrl"], gguf, model["sha256"], model["sizeBytes"],
                               get=self.http.get, headers=self.headers)
-            server = LlamaServer(self.binary, gguf, self.threads, Path(work) / "server.log", self.http)
+            context, threads = APP_PROFILES[app_profile(model)]
+            server = LlamaServer(self.binary, gguf, context, self.threads or threads, Path(work) / "server.log",
+                                 self.http)
             try:
                 server.wait_ready()
                 yield server
@@ -429,13 +524,35 @@ def render_section(report: Report, selected: int) -> str:
     return "\n".join(lines) + "\n"
 
 
+def render_advice(advice: list[DefaultAdvice]) -> str:
+    """Seção "Recomendação de modelo padrão" do PR da semana e do resumo da execução."""
+    def label(model: dict[str, Any]) -> str:
+        accuracy = model.get("accuracy")
+        return f"{model['id']} ({accuracy['percent']}%)" if isinstance(accuracy, dict) else model["id"]
+
+    lines = ["### Recomendação de modelo padrão", "", "| perfil | padrão atual | recomendação | motivo |",
+             "| :--- | :--- | :--- | :--- |"]
+    for item in advice:
+        action = f"**trocar para {label(item.suggested)}**" if item.suggested else "manter"
+        lines.append(f"| {TIER_NAMES[item.tier]} | {label(item.current)} | {action} | {item.reason} |")
+    lines.append("")
+    if any(item.suggested for item in advice):
+        lines += ["A troca **não** é automática, nem com o PR da semana aceito sozinho. Para trocar, teste o modelo num celular, confira "
+                  "a licença dele e edite `defaults` em `filters/hf-filters.json` (guia do PO, seção 6).", ""]
+        licenses = [(m["id"], m["license"]) for m in {i.suggested["id"]: i.suggested for i in advice
+                                                      if i.suggested}.values()]
+        lines += [f"- Licença de {model_id}: `{license_id}`" for model_id, license_id in licenses] + [""]
+    return "\n".join(lines) + "\n"
+
+
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Calcula a taxa de acerto dos modelos do catálogo.")
     parser.add_argument("--catalog", required=True, type=Path)
     parser.add_argument("--bundle", required=True, type=Path)
     parser.add_argument("--server-lock", type=Path)
     parser.add_argument("--budget-minutes", type=float, default=100)
-    parser.add_argument("--diff", type=Path, help="acrescenta a seção \"Taxa de acerto\" a este arquivo")
+    parser.add_argument("--diff", type=Path, help="acrescenta a este arquivo as seções \"Taxa de acerto\" e "
+                                                "\"Recomendação de modelo padrão\"")
     parser.add_argument("--force", action="store_true", help="reavalia todos os modelos active")
     parser.add_argument("--check", action="store_true", help="só confere o evalVersion das notas (check do PR)")
     parser.add_argument("--base-catalog", type=Path,
@@ -444,8 +561,8 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--server-dir", type=Path, default=Path(".cache/llama-server"))
     parser.add_argument("--models", type=lambda v: [m for m in v.split(",") if m],
                         help="só estes ids (separados por vírgula), entre os que a seleção escolheria")
-    parser.add_argument("--threads", type=int, default=os.cpu_count() or 1,
-                        help="threads do llama-server (padrão: todas as da máquina)")
+    parser.add_argument("--threads", type=int,
+                        help="threads do llama-server (padrão: as do perfil do app em que o modelo é avaliado)")
     parser.add_argument("--today", type=date.fromisoformat, help="data fixa (AAAA-MM-DD), para testes")
     parser.add_argument("--used-minutes-out", type=Path,
                         help="acrescenta used_minutes=<N> a este arquivo (o GITHUB_OUTPUT), para o orçamento dos "
@@ -495,7 +612,10 @@ def run(args: argparse.Namespace, *, environment: Any, clock: Callable[[], float
         if not prepared:
             environment.prepare()
             prepared = True
-        log.info("avaliação", f"{model['id']} ({model['promptProfile']}, {len(pages)} páginas)")
+        tier = app_profile(model)
+        context, threads = APP_PROFILES[tier]
+        log.info("avaliação", f"{model['id']} ({model['promptProfile']}, {len(pages)} páginas; perfil {tier}: contexto "
+                              f"{context}, {args.threads or threads} threads)")
         try:
             with environment.open(model) as server:
                 correct, total, invalid = evaluate(pages, server)
@@ -514,9 +634,14 @@ def run(args: argparse.Namespace, *, environment: Any, clock: Callable[[], float
 
     for model_id, reason in report.skipped:
         log.warn("não avaliado", f"{model_id}: {reason}")
+    advice = advise_defaults(catalog["models"], bundle.eval_version)
+    for item in advice:
+        if item.suggested:
+            log.info("padrão", f"{item.tier}: recomendado trocar {item.current['id']} por {item.suggested['id']}")
     if args.diff is not None:
         with args.diff.open("a", encoding="utf-8", newline="\n") as out:
             out.write(render_section(report, len(selected)))
+            out.write(render_advice(advice))
     if changed:
         catalog["catalogVersion"] = catalog_merge.next_catalog_version(base.get("catalogVersion"), today)
         catalog["generatedAt"] = update_catalog.generated_at(args.today, now)

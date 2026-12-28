@@ -69,7 +69,7 @@ def test_diff_sections(workdir, world):
     run = run_cli(workdir, world, "--skip-head")
     sections = [line for line in run.diff.splitlines() if line.startswith("#")]
     assert sections == [
-        "## Catálogo 2026-12-11", "### Adicionados (2)", "### Alterados (0)", "### Depreciados (0)",
+        "## Catálogo 2026-12-11", "### Adicionados (3)", "### Alterados (0)", "### Depreciados (0)",
         "### Removidos (0)", "### Excluídos por licença (1)", "### Padrões por tier", "### Avisos",
     ]
     assert "| qwen3-1.7b-instruct-q4km | unsloth/Qwen3-1.7B-GGUF | 1,11 GB | apache-2.0 |" in run.diff

@@ -164,6 +164,7 @@ def test_two_includes_with_same_id_get_author_suffix(workdir, world):
 def test_max_models_per_family_keeps_defaults(workdir, world):
     for size, downloads in [("0.6", 3_000_000), ("8", 2_500_000), ("2", 2_000_000)]:
         world.add(f"unsloth/Qwen3-{size}B-GGUF", downloads=downloads)
+    edit_filters(workdir, lambda f: f["defaults"].__setitem__("LOW", "qwen3-1.7b-instruct-q4km"))
     run = run_cli(workdir, world, "--skip-head")
     qwen3 = sorted(m["id"] for m in run.catalog["models"] if m["family"] == "qwen3")
     # Limite 3: os dois padrões (1.7B e 4B) e o de mais downloads entre os outros.

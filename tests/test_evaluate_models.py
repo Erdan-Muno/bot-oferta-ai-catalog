@@ -10,6 +10,7 @@ import copy
 import hashlib
 import io
 import json
+import re
 from contextlib import contextmanager
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -173,9 +174,61 @@ def test_invalid_json_or_outside_the_grammar_counts_every_message_as_an_error(co
     assert evaluate_models.score_page(content, [True, False]) == (0, False)
 
 
+@pytest.mark.parametrize(("content", "relevant"), [
+    ('{"kind": "offer", "offers": [{"name": "Fone", "price": "99", "score": 8}]}', True),
+    ('{"kind": "accessory"}', False), ('{"kind": "other"}', False), ('{"kind": "question"}', False),
+    ('{"kind": "none"}', False)])
+def test_answer_about_a_message_alone(content, relevant):
+    """Resposta do app desde a D302: uma mensagem por página, e só `offer` é relevante."""
+    assert evaluate_models.score_page(content, [relevant]) == (1, True)
+    assert evaluate_models.score_page(content, [not relevant]) == (0, True)
+
+
+@pytest.mark.parametrize("content", ['{"kind": "sale"}', '{"kind": 1}', '{"kind": []}', '{"kind": "offer"}',
+                                     '{"kind": "offer", "offers": []}', '{"kind": "offer", "offers": [1]}',
+                                     '{"kind": "none", "offers": [{}]}'])
+def test_answer_about_a_message_alone_outside_the_grammar_is_an_error(content):
+    assert evaluate_models.score_page(content, [False]) == (0, False)
+
+
+def test_answer_about_a_message_alone_does_not_fit_a_page_with_more():
+    assert evaluate_models.score_page('{"kind": "none"}', [False, False]) == (0, False)
+
+
 def test_missing_message_counts_as_an_error():
     content = json.dumps({"offers": [{"message_index": 0, "is_relevant": False}]})
     assert evaluate_models.score_page(content, [False, False]) == (1, True)
+
+
+@pytest.mark.parametrize(("params_b", "default_for", "tier"), [
+    (0.5, [], "LOW"), (2, [], "LOW"), (3, [], "MID"), (4, [], "MID"), (4, ["MID", "HIGH"], "MID"),
+    (4, ["HIGH"], "HIGH"), (3, ["LOW"], "LOW"), (7, [], "HIGH")])
+def test_profile_of_the_app_for_each_model(params_b, default_for, tier):
+    assert evaluate_models.app_profile({"paramsB": params_b, "defaultForTiers": default_for}) == tier
+
+
+def test_server_runs_with_the_context_and_threads_of_the_profile(monkeypatch, tmp_path):
+    """Os parâmetros que o app usa no perfil do modelo; `--threads` só troca as threads."""
+    opened: list[tuple[int, int]] = []
+
+    class Server:
+        def __init__(self, binary, model_path, context, threads, log_path, http) -> None:
+            opened.append((context, threads))
+
+        def wait_ready(self) -> None: ...
+
+        def stop(self) -> None: ...
+
+    monkeypatch.setattr(evaluate_models, "LlamaServer", Server)
+    monkeypatch.setattr(evaluate_models, "download_verified", lambda *args, **kwargs: None)
+    parsed_lock = evaluate_models.ServerLock(**lock())
+    for threads in (None, 2):
+        env = evaluate_models.RunnerEnvironment(parsed_lock, tmp_path, tmp_path / "llama-server", threads,
+                                                evaluate_models.Log(io.StringIO()))
+        for params_b in (1, 3, 8):
+            with env.open(catalog_model("m", "chatml", params_b)):
+                pass
+    assert opened == [(2048, 4), (4096, 4), (8192, 4), (2048, 2), (4096, 2), (8192, 2)]
 
 
 def test_selection_order_and_eval_version():
@@ -189,6 +242,77 @@ def test_selection_order_and_eval_version():
     assert [m["id"] for m in evaluate_models.select_models(models, 2, force=False)] == ["a-small", "d-old", "b-big"]
     assert [m["id"] for m in evaluate_models.select_models(models, 2, force=True)] == [
         "a-small", "c-done", "d-old", "b-big"]
+
+
+# --- Recomendação de modelo padrão (D304) ---------------------------------------------------------
+
+def scored(model_id: str, params_b: float, percent: int | None, size_gb: float, *tiers: str, version: int = 3,
+           **fields) -> dict:
+    accuracy = None if percent is None else {"percent": percent, "evalVersion": version, "evaluatedAt": "2026-12-14"}
+    return {"id": model_id, "paramsB": params_b, "status": "active", "license": "apache-2.0",
+            "sizeBytes": int(size_gb * 1e9), "defaultForTiers": list(tiers), "accuracy": accuracy, **fields}
+
+
+def suggestions(*models: dict) -> dict[str, str | None]:
+    return {a.tier: a.suggested and a.suggested["id"] for a in evaluate_models.advise_defaults(list(models), 3)}
+
+
+def test_recommends_the_most_accurate_model_of_the_tier():
+    # As notas reais de 2026-12-28, antes da troca do Leve.
+    assert suggestions(scored("qwen3-1.7b", 1.7, 58, 1.11, "LOW"), scored("gemma3-1b", 1, 76, 0.81),
+                       scored("qwen2.5-1.5b", 1.5, 56, 1.12), scored("qwen3-4b", 4, 96, 2.5, "MID", "HIGH"),
+                       scored("qwen2.5-7b", 7, 96, 4.68), scored("qwen3-8b", 8, 92, 5.03)
+                       ) == {"LOW": "gemma3-1b", "MID": None, "HIGH": None}
+
+
+@pytest.mark.parametrize(("percent", "size_gb", "expected"), [
+    (85, 1.2, None),          # 5 pontos: pode ser acaso
+    (86, 1.2, "outro"),       # 6 pontos, mesmo com arquivo maior
+    (80, 0.9, "outro"),       # mesma nota e 10% menor
+    (80, 0.95, None),         # mesma nota e quase do mesmo tamanho
+    (79, 0.5, None),          # menor, mas acerta menos
+])
+def test_recommends_only_a_clear_gain(percent, size_gb, expected):
+    assert suggestions(scored("atual", 1.7, 80, 1.0, "LOW"), scored("outro", 1, percent, size_gb)) == {"LOW": expected}
+
+
+def test_a_model_above_the_size_of_the_tier_is_not_recommended():
+    models = [scored("leve", 1, 60, 0.8, "LOW"), scored("medio", 4, 80, 2.5, "MID", "HIGH"), scored("grande", 8, 96, 5)]
+    assert suggestions(*models) == {"LOW": None, "MID": None, "HIGH": "grande"}
+
+
+@pytest.mark.parametrize("other", [
+    scored("outro", 1, 99, 0.5, status="deprecated"),
+    scored("outro", 1, 99, 0.5, version=2),
+    scored("outro", 1, None, 0.5),
+])
+def test_only_active_models_with_a_current_score_are_recommended(other):
+    assert suggestions(scored("atual", 1.7, 60, 1.0, "LOW"), other) == {"LOW": None}
+
+
+def test_a_default_without_a_current_score_has_no_recommendation():
+    advice = evaluate_models.advise_defaults([scored("atual", 1.7, 60, 1.0, "LOW", version=2),
+                                              scored("outro", 1, 99, 0.5)], 3)
+    assert [(a.suggested, a.reason) for a in advice] == [(None, "o padrão está sem nota do pacote atual")]
+
+
+def test_the_report_recommends_without_changing_the_defaults(files):
+    paths = files(catalog(catalog_model("atual", "chatml-no-think", 4), catalog_model("melhor", "llama3", 1, license="mit")))
+    assert run(paths, FakeEnvironment({"atual": HALF, "melhor": PERFECT}, FakeClock())) == evaluate_models.EXIT_CHANGED
+    assert models_of(paths)["atual"]["defaultForTiers"] == ["LOW", "MID", "HIGH"]
+    assert models_of(paths)["melhor"]["defaultForTiers"] == []
+    diff = paths["diff"].read_text(encoding="utf-8")
+    assert "| Leve | atual (50%) | **trocar para melhor (100%)** | acerta 50 pontos a mais; " in diff
+    assert "A troca **não** é automática" in diff
+    assert "- Licença de melhor: `mit`" in diff
+
+
+def test_the_report_says_to_keep_the_defaults_when_nothing_is_better(files):
+    paths = files(catalog(catalog_model("atual", "chatml-no-think", 4)))
+    assert run(paths, FakeEnvironment({"atual": PERFECT}, FakeClock())) == evaluate_models.EXIT_CHANGED
+    diff = paths["diff"].read_text(encoding="utf-8")
+    assert "| Turbo | atual (100%) | manter | nenhum outro modelo do perfil tem ganho claro |" in diff
+    assert "não** é automática" not in diff
 
 
 # --- Execução ----------------------------------------------------------------------------------
@@ -356,6 +480,11 @@ def test_published_bundle_and_lock_agree():
     server = evaluate_models.load_lock(ROOT / "eval" / "llama-server.lock")
     assert published.llama_cpp == server.tag
     assert set(published.profiles) == {"chatml", "chatml-no-think", "llama3", "gemma"}
+    # Uma mensagem por página, como na IA do celular (D302), e os mesmos tipos que o score_page conhece.
+    kinds = (evaluate_models.KIND_OFFER, *evaluate_models.NO_OFFER_KINDS)
+    for pages in published.profiles.values():
+        assert [len(p.expected) for p in pages] == [1] * 50
+        assert all(set(re.findall(r'\\"kind\\":\\"(\w+)', p.grammar)) == set(kinds) for p in pages)
     evaluate_models.check_catalog(json.loads((ROOT / "catalog" / "models.json").read_text(encoding="utf-8")),
                                   published)
 
@@ -447,5 +576,5 @@ def test_http_error_from_the_server_is_a_model_failure():
 
 def test_server_that_does_not_start_is_a_model_failure(tmp_path):
     with pytest.raises(ModelFailure, match="não abriu"):
-        evaluate_models.LlamaServer(tmp_path / "nao-existe", tmp_path / "m.gguf", 1, tmp_path / "server.log",
+        evaluate_models.LlamaServer(tmp_path / "nao-existe", tmp_path / "m.gguf", 2048, 1, tmp_path / "server.log",
                                     FakeHttp())
