@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "2026.12.21-1",
-  "generatedAt": "2026-12-21T20:59:49Z",
+  "catalogVersion": "2026.12.28-1",
+  "generatedAt": "2026-12-28T22:17:28Z",
   "platforms": [
     {
       "id": "groq",
