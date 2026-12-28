@@ -45,10 +45,11 @@ APP_PROFILES = {"LOW": (2048, 4), "MID": (4096, 4), "HIGH": (8192, 4)}
 # Porte de cada perfil na §8.2, em bilhões de parâmetros, para o modelo que não é padrão de nenhum.
 LOW_MAX_PARAMS_B = 2
 MID_MAX_PARAMS_B = 4
-# Recomendação de troca do padrão (D304): só com ganho claro. São 50 mensagens, então 6 pontos são 3 mensagens; com
-# menos, a diferença pode ser acaso. Com nota igual ou maior, também vale um arquivo pelo menos 10% menor.
-MIN_ACCURACY_GAIN = 6
-LIGHTER_SIZE_RATIO = 0.9
+# Recomendação de troca do padrão (D304, limites do PO). O ganho mínimo, em pontos, cai conforme a nota atual sobe, porque
+# perto de 100% sobra pouco a melhorar: (nota atual até, ganho mínimo). Com nota igual ou maior, também vale um arquivo
+# pelo menos 5% menor.
+MIN_GAIN_BY_ACCURACY = ((50, 5), (75, 3), (90, 2), (100, 1))
+LIGHTER_SIZE_RATIO = 0.95
 TIER_NAMES = {"LOW": "Leve", "MID": "Equilibrado", "HIGH": "Turbo"}
 # Espera do servidor: carregar um GGUF de 5 GB na CPU do runner leva menos de um minuto; a folga cobre disco lento.
 SERVER_START_TIMEOUT_S = 600
@@ -261,6 +262,11 @@ def fits_tier(model: dict[str, Any], tier: str) -> bool:
     return model.get("paramsB", 0) <= limit
 
 
+def min_gain(percent: int) -> int:
+    """Pontos a mais que outro modelo precisa ter para substituir um padrão com esta nota."""
+    return next(gain for limit, gain in MIN_GAIN_BY_ACCURACY if percent <= limit)
+
+
 @dataclass(frozen=True)
 class DefaultAdvice:
     """O que o relatório diz do padrão de um perfil. `suggested` é `None` quando o padrão atual deve ficar."""
@@ -292,13 +298,13 @@ def advise_defaults(models: list[dict[str, Any]], eval_version: int) -> list[Def
             continue
         others = [m for m in models if m is not current and m.get("status") == "active" and fits_tier(m, tier)
                   and percent(m) is not None]
-        better = [m for m in others if percent(m) >= score + MIN_ACCURACY_GAIN]
+        better = [m for m in others if percent(m) >= score + min_gain(score)]
         lighter = [m for m in others if percent(m) >= score
                    and m["sizeBytes"] <= current["sizeBytes"] * LIGHTER_SIZE_RATIO]
         # A maior nota; no empate, o menor arquivo e, por fim, o id, para a saída ser sempre a mesma.
         best = min(better or lighter, key=lambda m: (-percent(m), m["sizeBytes"], m["id"]), default=None)
         if best is None:
-            advice.append(DefaultAdvice(tier, current, None, "nenhum outro modelo do perfil tem ganho claro"))
+            advice.append(DefaultAdvice(tier, current, None, "nenhum outro modelo do perfil tem ganho suficiente"))
         else:
             gain = percent(best) - score
             reason = f"acerta {gain} pontos a mais" if gain else "mesma nota"
