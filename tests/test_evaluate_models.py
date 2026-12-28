@@ -266,14 +266,31 @@ def test_recommends_the_most_accurate_model_of_the_tier():
 
 
 @pytest.mark.parametrize(("percent", "size_gb", "expected"), [
-    (85, 1.2, None),          # 5 pontos: pode ser acaso
-    (86, 1.2, "outro"),       # 6 pontos, mesmo com arquivo maior
-    (80, 0.9, "outro"),       # mesma nota e 10% menor
-    (80, 0.95, None),         # mesma nota e quase do mesmo tamanho
+    (81, 1.2, None),          # com 80%, um ponto não basta
+    (82, 1.2, "outro"),       # dois pontos bastam, mesmo com arquivo maior
+    (80, 0.95, "outro"),      # mesma nota e 5% menor
+    (80, 0.96, None),         # mesma nota e quase do mesmo tamanho
     (79, 0.5, None),          # menor, mas acerta menos
 ])
-def test_recommends_only_a_clear_gain(percent, size_gb, expected):
+def test_recommends_only_with_enough_gain(percent, size_gb, expected):
     assert suggestions(scored("atual", 1.7, 80, 1.0, "LOW"), scored("outro", 1, percent, size_gb)) == {"LOW": expected}
+
+
+@pytest.mark.parametrize(("current", "gain"), [
+    (0, 5), (50, 5), (51, 3), (75, 3), (76, 2), (90, 2), (91, 1), (99, 1),
+])
+def test_the_minimum_gain_shrinks_as_the_current_score_rises(current, gain):
+    def suggested(percent: int) -> str | None:
+        return suggestions(scored("atual", 1.7, current, 1.0, "LOW"), scored("outro", 1, percent, 1.0))["LOW"]
+
+    assert suggested(current + gain) == "outro"
+    assert suggested(current + gain - 1) is None
+
+
+def test_a_perfect_default_is_only_replaced_by_a_lighter_model():
+    current = scored("atual", 1.7, 100, 1.0, "LOW")
+    assert suggestions(current, scored("outro", 1, 100, 1.0)) == {"LOW": None}
+    assert suggestions(current, scored("outro", 1, 100, 0.9)) == {"LOW": "outro"}
 
 
 def test_a_model_above_the_size_of_the_tier_is_not_recommended():
@@ -311,7 +328,7 @@ def test_the_report_says_to_keep_the_defaults_when_nothing_is_better(files):
     paths = files(catalog(catalog_model("atual", "chatml-no-think", 4)))
     assert run(paths, FakeEnvironment({"atual": PERFECT}, FakeClock())) == evaluate_models.EXIT_CHANGED
     diff = paths["diff"].read_text(encoding="utf-8")
-    assert "| Turbo | atual (100%) | manter | nenhum outro modelo do perfil tem ganho claro |" in diff
+    assert "| Turbo | atual (100%) | manter | nenhum outro modelo do perfil tem ganho suficiente |" in diff
     assert "não** é automática" not in diff
 
 

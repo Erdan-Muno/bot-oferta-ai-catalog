@@ -78,8 +78,18 @@ Os usuários Free daquele perfil passam a baixar o novo modelo, só no Wi-Fi.
 **A execução semanal recomenda a troca (D304).** Ela compara o padrão de cada perfil com os outros modelos ativos do
 porte dele (até 2B no Leve, até 4B no Equilibrado e todos no Turbo) e recomenda o de maior nota quando ele:
 
-- acerta pelo menos **6 pontos** a mais, o que equivale a 3 das 50 mensagens; ou
-- tem nota igual ou maior e o arquivo é pelo menos **10% menor**, porque um modelo menor costuma ser mais rápido.
+- acerta mais, com o ganho mínimo da tabela abaixo; ou
+- tem nota igual ou maior e o arquivo é pelo menos **5% menor**, porque um modelo menor costuma ser mais rápido.
+
+| Nota do padrão atual | Ganho mínimo |
+| :--- | ---: |
+| até 50% | 5 pontos |
+| acima de 50% até 75% | 3 pontos |
+| acima de 75% até 90% | 2 pontos |
+| acima de 90% | 1 ponto |
+
+Quanto maior a nota, menor o ganho exigido, porque sobra menos a melhorar. São 50 mensagens, então cada uma vale
+2 pontos.
 
 A recomendação aparece no PR da semana, no e-mail do aceite automático e no resumo da execução (aba **Actions**), mesmo
 quando não há PR. Ela **nunca troca o padrão sozinha**, nem se o PR for aceito automaticamente. Antes de editar
