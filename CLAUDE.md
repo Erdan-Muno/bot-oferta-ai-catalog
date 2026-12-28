@@ -47,7 +47,7 @@ e a spec de produto §6.1–§6.6. Elas prevalecem sobre este repositório.
 - Taxa de acerto: `python scripts/evaluate_models.py --catalog catalog/models.json --bundle eval/eval-bundle.json
   --server-lock eval/llama-server.lock --budget-minutes 100 [--diff catalog-diff.md] [--force]`; códigos 0, 3 e 1
   como acima. No Windows, `--server-bin <llama-server.exe>` do build `win-cpu-x64` da mesma versão do lock, e
-  `--threads` com os núcleos físicos. `--models id1,id2` avalia só esses. Sempre na CPU, nunca na GPU (D183). Testes
+  sem `--threads`: o contexto e as threads são os do perfil do app (`APP_PROFILES`). `--models id1,id2` avalia só esses. Sempre na CPU, nunca na GPU (D183). Testes
   sem rede: `FakeEnvironment` em `tests/test_evaluate_models.py`.
 - Modelos externos: `python scripts/evaluate_external_models.py --platforms filters/external-platforms.json
   --catalog catalog/external-models.json --bundle eval/external-eval-bundle.json --budget-minutes <N>

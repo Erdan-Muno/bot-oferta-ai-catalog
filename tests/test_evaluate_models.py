@@ -200,6 +200,37 @@ def test_missing_message_counts_as_an_error():
     assert evaluate_models.score_page(content, [False, False]) == (1, True)
 
 
+@pytest.mark.parametrize(("params_b", "default_for", "tier"), [
+    (0.5, [], "LOW"), (2, [], "LOW"), (3, [], "MID"), (4, [], "MID"), (4, ["MID", "HIGH"], "MID"),
+    (4, ["HIGH"], "HIGH"), (3, ["LOW"], "LOW"), (7, [], "HIGH")])
+def test_profile_of_the_app_for_each_model(params_b, default_for, tier):
+    assert evaluate_models.app_profile({"paramsB": params_b, "defaultForTiers": default_for}) == tier
+
+
+def test_server_runs_with_the_context_and_threads_of_the_profile(monkeypatch, tmp_path):
+    """Os parâmetros que o app usa no perfil do modelo; `--threads` só troca as threads."""
+    opened: list[tuple[int, int]] = []
+
+    class Server:
+        def __init__(self, binary, model_path, context, threads, log_path, http) -> None:
+            opened.append((context, threads))
+
+        def wait_ready(self) -> None: ...
+
+        def stop(self) -> None: ...
+
+    monkeypatch.setattr(evaluate_models, "LlamaServer", Server)
+    monkeypatch.setattr(evaluate_models, "download_verified", lambda *args, **kwargs: None)
+    parsed_lock = evaluate_models.ServerLock(**lock())
+    for threads in (None, 2):
+        env = evaluate_models.RunnerEnvironment(parsed_lock, tmp_path, tmp_path / "llama-server", threads,
+                                                evaluate_models.Log(io.StringIO()))
+        for params_b in (1, 3, 8):
+            with env.open(catalog_model("m", "chatml", params_b)):
+                pass
+    assert opened == [(2048, 4), (4096, 4), (8192, 4), (2048, 2), (4096, 2), (8192, 2)]
+
+
 def test_selection_order_and_eval_version():
     models = [
         catalog_model("b-big", "chatml", 7),
@@ -474,5 +505,5 @@ def test_http_error_from_the_server_is_a_model_failure():
 
 def test_server_that_does_not_start_is_a_model_failure(tmp_path):
     with pytest.raises(ModelFailure, match="não abriu"):
-        evaluate_models.LlamaServer(tmp_path / "nao-existe", tmp_path / "m.gguf", 1, tmp_path / "server.log",
+        evaluate_models.LlamaServer(tmp_path / "nao-existe", tmp_path / "m.gguf", 2048, 1, tmp_path / "server.log",
                                     FakeHttp())

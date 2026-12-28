@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "2026.12.15-2",
-  "generatedAt": "2026-12-15T05:31:49Z",
+  "catalogVersion": "2026.12.28-1",
+  "generatedAt": "2026-12-28T02:19:16Z",
   "models": [
     {
       "id": "gemma3-1b-instruct-q4km",
@@ -24,9 +24,9 @@
       "status": "active",
       "addedAt": "2026-12-11",
       "accuracy": {
-        "percent": 48,
-        "evalVersion": 1,
-        "evaluatedAt": "2026-12-15"
+        "percent": 76,
+        "evalVersion": 3,
+        "evaluatedAt": "2026-12-28"
       },
       "notes": null
     },
@@ -51,9 +51,9 @@
       "status": "active",
       "addedAt": "2026-12-11",
       "accuracy": {
-        "percent": 54,
-        "evalVersion": 1,
-        "evaluatedAt": "2026-12-15"
+        "percent": 50,
+        "evalVersion": 3,
+        "evaluatedAt": "2026-12-28"
       },
       "notes": null
     },
@@ -78,9 +78,9 @@
       "status": "active",
       "addedAt": "2026-12-11",
       "accuracy": {
-        "percent": 86,
-        "evalVersion": 1,
-        "evaluatedAt": "2026-12-15"
+        "percent": 58,
+        "evalVersion": 3,
+        "evaluatedAt": "2026-12-28"
       },
       "notes": null
     },
@@ -105,9 +105,9 @@
       "status": "active",
       "addedAt": "2026-12-11",
       "accuracy": {
-        "percent": 50,
-        "evalVersion": 1,
-        "evaluatedAt": "2026-12-15"
+        "percent": 54,
+        "evalVersion": 3,
+        "evaluatedAt": "2026-12-28"
       },
       "notes": null
     },
@@ -133,8 +133,8 @@
       "addedAt": "2026-12-11",
       "accuracy": {
         "percent": 56,
-        "evalVersion": 1,
-        "evaluatedAt": "2026-12-15"
+        "evalVersion": 3,
+        "evaluatedAt": "2026-12-28"
       },
       "notes": null
     },
@@ -159,9 +159,9 @@
       "status": "active",
       "addedAt": "2026-12-11",
       "accuracy": {
-        "percent": 90,
-        "evalVersion": 1,
-        "evaluatedAt": "2026-12-15"
+        "percent": 96,
+        "evalVersion": 3,
+        "evaluatedAt": "2026-12-28"
       },
       "notes": null
     },
@@ -188,9 +188,9 @@
       "status": "active",
       "addedAt": "2026-12-11",
       "accuracy": {
-        "percent": 74,
-        "evalVersion": 1,
-        "evaluatedAt": "2026-12-15"
+        "percent": 58,
+        "evalVersion": 3,
+        "evaluatedAt": "2026-12-28"
       },
       "notes": null
     },
@@ -218,9 +218,9 @@
       "status": "active",
       "addedAt": "2026-12-11",
       "accuracy": {
-        "percent": 94,
-        "evalVersion": 1,
-        "evaluatedAt": "2026-12-15"
+        "percent": 96,
+        "evalVersion": 3,
+        "evaluatedAt": "2026-12-28"
       },
       "notes": null
     },
@@ -245,9 +245,9 @@
       "status": "active",
       "addedAt": "2026-12-11",
       "accuracy": {
-        "percent": 98,
-        "evalVersion": 1,
-        "evaluatedAt": "2026-12-15"
+        "percent": 92,
+        "evalVersion": 3,
+        "evaluatedAt": "2026-12-28"
       },
       "notes": null
     }

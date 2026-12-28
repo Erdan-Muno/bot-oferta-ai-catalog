@@ -39,8 +39,12 @@ EXIT_CHANGED = 0
 EXIT_ERROR = 1
 EXIT_UNCHANGED = 3
 
-# Contexto do servidor (R1-S2-09 §4): cabe o maior prompt do pacote com a resposta.
-SERVER_CONTEXT = 4096
+# Contexto e threads que o app recomenda em cada perfil (`TierCalculator`; §8.2 da spec de produto). No HIGH são de 4 a
+# 6 threads, conforme os núcleos de performance (D298): aqui vale o mínimo, que também cabe no runner.
+APP_PROFILES = {"LOW": (2048, 4), "MID": (4096, 4), "HIGH": (8192, 4)}
+# Porte de cada perfil na §8.2, em bilhões de parâmetros, para o modelo que não é padrão de nenhum.
+LOW_MAX_PARAMS_B = 2
+MID_MAX_PARAMS_B = 4
 # Espera do servidor: carregar um GGUF de 5 GB na CPU do runner leva menos de um minuto; a folga cobre disco lento.
 SERVER_START_TIMEOUT_S = 600
 # Folga para uma página na CPU do runner: uma mensagem (D302) pede até 300 tokens, e o modelo de 8B gera ~3 tok/s.
@@ -237,6 +241,15 @@ def _score_single(data: dict[str, Any], expected: list[bool]) -> tuple[int, bool
     return int((kind == KIND_OFFER) == expected[0]), True
 
 
+def app_profile(model: dict[str, Any]) -> str:
+    """Perfil do app em que o modelo é avaliado: o mais leve de que ele é o padrão ou, sem um, o do porte dele."""
+    for tier in APP_PROFILES:
+        if tier in model.get("defaultForTiers", []):
+            return tier
+    params = model.get("paramsB", 0)
+    return "LOW" if params <= LOW_MAX_PARAMS_B else "MID" if params <= MID_MAX_PARAMS_B else "HIGH"
+
+
 def select_models(models: list[dict[str, Any]], eval_version: int, force: bool) -> list[dict[str, Any]]:
     """Os `active` sem nota ou com nota de um pacote anterior (todos os `active` com `--force`), por `paramsB` e `id`."""
     def pending(model: dict[str, Any]) -> bool:
@@ -339,7 +352,8 @@ class CompletionClient:
 class LlamaServer(CompletionClient):
     """Um `llama-server` com um modelo, só em `127.0.0.1`."""
 
-    def __init__(self, binary: Path, model_path: Path, threads: int, log_path: Path, http: Any) -> None:
+    def __init__(self, binary: Path, model_path: Path, context: int, threads: int, log_path: Path,
+                 http: Any) -> None:
         port = _free_port()
         super().__init__(f"http://127.0.0.1:{port}", http)
         env = dict(os.environ)
@@ -348,7 +362,7 @@ class LlamaServer(CompletionClient):
         self.log_file = log_path.open("wb")
         try:
             self.process = subprocess.Popen(
-                [str(binary), "-m", str(model_path), "-c", str(SERVER_CONTEXT), "-t", str(threads), "-np", "1",
+                [str(binary), "-m", str(model_path), "-c", str(context), "-t", str(threads), "-np", "1",
                  "--host", "127.0.0.1", "--port", str(port), "--no-webui"],
                 stdout=self.log_file, stderr=subprocess.STDOUT, env=env)
         except OSError as error:
@@ -382,7 +396,8 @@ class LlamaServer(CompletionClient):
 class RunnerEnvironment:
     """Baixa o servidor e cada GGUF numa pasta temporária; o GGUF é apagado antes do próximo modelo."""
 
-    def __init__(self, lock: ServerLock, server_dir: Path, server_bin: Path | None, threads: int, log: Log) -> None:
+    def __init__(self, lock: ServerLock, server_dir: Path, server_bin: Path | None, threads: int | None,
+                 log: Log) -> None:
         import requests  # só no ambiente real: os testes não precisam da rede
 
         self.http = requests
@@ -407,7 +422,9 @@ class RunnerEnvironment:
             self.log.info("download", f"{model['id']}: {model['sizeBytes'] / 1e9:.2f} GB")
             download_verified(model["downloadUrl"], gguf, model["sha256"], model["sizeBytes"],
                               get=self.http.get, headers=self.headers)
-            server = LlamaServer(self.binary, gguf, self.threads, Path(work) / "server.log", self.http)
+            context, threads = APP_PROFILES[app_profile(model)]
+            server = LlamaServer(self.binary, gguf, context, self.threads or threads, Path(work) / "server.log",
+                                 self.http)
             try:
                 server.wait_ready()
                 yield server
@@ -462,8 +479,8 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--server-dir", type=Path, default=Path(".cache/llama-server"))
     parser.add_argument("--models", type=lambda v: [m for m in v.split(",") if m],
                         help="só estes ids (separados por vírgula), entre os que a seleção escolheria")
-    parser.add_argument("--threads", type=int, default=os.cpu_count() or 1,
-                        help="threads do llama-server (padrão: todas as da máquina)")
+    parser.add_argument("--threads", type=int,
+                        help="threads do llama-server (padrão: as do perfil do app em que o modelo é avaliado)")
     parser.add_argument("--today", type=date.fromisoformat, help="data fixa (AAAA-MM-DD), para testes")
     parser.add_argument("--used-minutes-out", type=Path,
                         help="acrescenta used_minutes=<N> a este arquivo (o GITHUB_OUTPUT), para o orçamento dos "
@@ -513,7 +530,10 @@ def run(args: argparse.Namespace, *, environment: Any, clock: Callable[[], float
         if not prepared:
             environment.prepare()
             prepared = True
-        log.info("avaliação", f"{model['id']} ({model['promptProfile']}, {len(pages)} páginas)")
+        tier = app_profile(model)
+        context, threads = APP_PROFILES[tier]
+        log.info("avaliação", f"{model['id']} ({model['promptProfile']}, {len(pages)} páginas; perfil {tier}: contexto "
+                              f"{context}, {args.threads or threads} threads)")
         try:
             with environment.open(model) as server:
                 correct, total, invalid = evaluate(pages, server)

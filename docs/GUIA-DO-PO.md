@@ -82,6 +82,9 @@ Gerenciador de Modelos e na lista de modelos do VIP (ex.: *"Taxa de acerto: 90% 
 - **O que ela mede:** quantas de 50 mensagens fictícias de ofertas o modelo classifica certo (é ou não é
   oferta do produto procurado), com o mesmo prompt que o app usa e, como no app, uma mensagem por vez (D301). As
   mensagens e os rótulos vêm do app (`eval/eval-bundle.json`). A velocidade não entra, porque muda a cada aparelho.
+- **Com os parâmetros do app:** cada modelo roda na CPU com o contexto e as threads do perfil em que o app o sugere:
+  Leve (2.048), Equilibrado (4.096) ou Turbo (8.192), sempre com 4 threads. O modelo que não é padrão de nenhum perfil
+  usa o do porte dele: até 2B, Leve; até 4B, Equilibrado; acima, Turbo.
 - **Só informativa:** a nota não muda o modelo padrão de cada perfil (`defaults`), nem a ordem ou o filtro
   da lista no app. Um modelo com nota baixa continua no catálogo; quem escolhe é o usuário VIP.
 - **Quando ela é calculada:** na execução semanal, depois da busca, num computador do GitHub, sem aparelho.
